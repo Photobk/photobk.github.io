@@ -621,11 +621,40 @@
     } catch (err) { /* คลังกลางยังไม่รองรับ ก็ยังซ่อนรูปได้จากบัญชีรูปที่ลบ */ }
   }
 
+  /** ไอดีไฟล์ไดรฟ์ของรูปหนึ่งใบ ดึงจากลิงก์รูป เช่น .../d/<ไอดี>=w1600 */
+  function driveIdOf(p) {
+    if (!p) return '';
+    var m = String(p.u || p.t || '').match(/\/d\/([A-Za-z0-9_-]{10,})/);
+    return m ? m[1] : '';
+  }
+
+  /** ย้ายไฟล์ต้นฉบับลงถังขยะไดรฟ์ กู้คืนได้ 30 วัน */
+  async function trashDrive(ids) {
+    var pin = '';
+    try { pin = localStorage.getItem(PIN_KEY) || ''; } catch (e) { pin = ''; }
+    if (!SYNC_URL || !pin || !ids.length) return null;
+    try {
+      var res = await fetch(SYNC_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'trash', pin: pin, ids: ids })
+      });
+      return await res.json();
+    } catch (err) { return null; }
+  }
+
   $('btnDelete').addEventListener('click', async function () {
     var keys = Object.keys(selected);
     if (!keys.length) { toast('ยังไม่ได้เลือกรูป'); return; }
     if (photos.length - keys.length < 1) { toast('ลบรูปทั้งคลังไม่ได้ ต้องเหลืออย่างน้อย 1 รูป'); return; }
-    if (!confirm('ลบ ' + keys.length + ' รูปออกจากคลัง ?\n\nรูปจะหายจากหน้าแรก หน้าอัลบั้ม และผลการค้นหาด้วยใบหน้าทุกที่\nไฟล์ต้นฉบับใน Google Drive ยังอยู่ ถ้าอยากคืนพื้นที่ต้องไปลบในไดรฟ์เอง')) return;
+    if (!confirm('ลบ ' + keys.length + ' รูป ?\n\nรูปจะหายจากหน้าแรก หน้าอัลบั้ม และผลการค้นหาด้วยใบหน้า\nไฟล์ต้นฉบับจะถูกย้ายลงถังขยะของ Google Drive ด้วย (กู้คืนได้ภายใน 30 วัน)')) return;
+
+    // เก็บไอดีไฟล์ไว้ก่อน เพราะอีกเดี๋ยวรูปจะถูกเอาออกจากรายการแล้วหาไอดีไม่เจอ
+    var ids = [];
+    keys.forEach(function (f) {
+      var id = driveIdOf(byName[f]);
+      if (id && ids.indexOf(id) < 0) ids.push(id);
+    });
 
     var extra = keys.filter(function (f) { return fromExtra[f]; });
     dropPhotos(keys);
@@ -637,6 +666,12 @@
     if (SYNC_URL) {
       await saveCloud();
       if (extra.length) await pruneCloud(extra);
+      var out = await trashDrive(ids);
+      if (out && out.ok) {
+        toast(out.failed
+          ? 'ลบในไดรฟ์ได้ ' + out.trashed + ' ไฟล์ · อีก ' + out.failed + ' ไฟล์ลบไม่ได้ (สคริปต์ยังไม่มีสิทธิ์ไฟล์เดิม)'
+          : 'ย้ายไฟล์ลงถังขยะไดรฟ์แล้ว ' + out.trashed + ' ไฟล์');
+      }
     }
   });
 
@@ -767,9 +802,7 @@
 
   async function boot() {
     if (SYNC_URL) {
-      $('hint').innerHTML = 'กดรูปเพื่อเลือก · กดค้าง Shift แล้วกดอีกรูปเพื่อเลือกทั้งช่วง · เลือกแล้วแถบปุ่มจะโผล่เหนือรูปให้กด “เพิ่มเข้าอัลบั้ม” หรือ “เอาออกจากอัลบั้ม”' +
-        '<br />ทุกการแก้ไขระบบบันทึกขึ้นคลังกลางให้ทันที ไม่ต้องกดบันทึกเอง ทุกเครื่องรีเฟรชแล้วเห็นเหมือนกัน' +
-        '<br /><span class="text-red-600 font-semibold">ปุ่ม “ลบรูป”</span> เอารูปออกจากคลังถาวร หายจากหน้าแรก หน้าอัลบั้ม และผลค้นหาด้วยใบหน้า (ไฟล์ในไดรฟ์ยังอยู่)';
+      $('hint').innerHTML = 'กดรูปเพื่อเลือก · กดค้าง Shift แล้วกดอีกรูปเพื่อเลือกทั้งช่วง · เลือกแล้วแถบปุ่มจะโผล่เหนือรูปให้กด “เพิ่มเข้าอัลบั้ม” หรือ “เอาออกจากอัลบั้ม”';
     } else {
       // ต่อคลังกลางไม่ได้ ต้องมีทางเก็บงานไว้เอง
       $('btnBackup').classList.remove('hidden');
