@@ -75,12 +75,8 @@
       <p class="font-bold leading-tight text-[15px]">จัดการอัลบั้ม</p>
       <p id="stat" class="text-[11.5px] text-ink/55 leading-tight truncate"></p>
     </div>
-    <div class="ml-auto flex items-center gap-1.5 flex-none">
-      <button id="btnDownload" class="btn btn-icon" title="ดาวน์โหลดไฟล์สำรอง" aria-label="ดาวน์โหลดไฟล์สำรอง">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-      </button>
-      <button id="btnSave" class="btn btn-main">บันทึก</button>
-    </div>
+    <!-- ไม่มีปุ่มบันทึกแล้ว ทุกการแก้ไขระบบบันทึกให้เองทันที -->
+    <span id="saveState" class="ml-auto flex-none text-[12px] font-semibold text-ink/45"></span>
   </div>
 </header>
 
@@ -100,6 +96,11 @@
     <!-- รูปที่ยังไม่ได้เข้าอัลบั้ม ปกติไม่มีแล้ว จึงซ่อนไว้จนกว่าจะมีจริง -->
     <div class="mt-3 flex items-center gap-2 flex-wrap">
       <button id="lnkNone" class="chip hidden"></button>
+      <!-- ปุ่มสำรอง โผล่เฉพาะตอนไม่ได้ต่อคลังกลาง -->
+      <button id="btnBackup" class="chip hidden">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        ดาวน์โหลดไฟล์สำรอง
+      </button>
     </div>
   </section>
 
@@ -547,7 +548,7 @@
 
   /* ---------- ใส่รูปเข้า/ออกอัลบั้ม ---------- */
 
-  $('btnAssign').addEventListener('click', function () {
+  $('btnAssign').addEventListener('click', async function () {
     var a = albumBySlug(activeSlug);
     if (!a) { toast('แตะชื่ออัลบั้มที่ต้องการก่อน'); return; }
     var keys = Object.keys(selected);
@@ -569,10 +570,12 @@
     rebuildMap();
     renderAlbums();
     renderGrid();
-    toast('ใส่ ' + keys.length + ' รูปลง “' + a.name + '” แล้ว · อย่าลืมกดบันทึก');
+    toast('ใส่ ' + keys.length + ' รูปลง “' + a.name + '” แล้ว กำลังบันทึก...');
+    // บันทึกให้ทันที ผู้ใช้จะได้ไม่ต้องกดบันทึกเองแล้วลืม
+    if (SYNC_URL) await saveCloud();
   });
 
-  $('btnUnassign').addEventListener('click', function () {
+  $('btnUnassign').addEventListener('click', async function () {
     var keys = Object.keys(selected);
     if (!keys.length) { toast('ยังไม่ได้เลือกรูป'); return; }
     albums.forEach(function (x) { x.photos = x.photos.filter(function (f) { return !selected[f]; }); });
@@ -580,7 +583,8 @@
     rebuildMap();
     renderAlbums();
     renderGrid();
-    toast('เอา ' + keys.length + ' รูปออกจากอัลบั้มแล้ว · อย่าลืมกดบันทึก');
+    toast('เอา ' + keys.length + ' รูปออกจากอัลบั้มแล้ว กำลังบันทึก...');
+    if (SYNC_URL) await saveCloud();
   });
 
   /* ---------- ลบรูปออกจากคลัง ---------- */
@@ -692,10 +696,8 @@
       if (!pin) { toast('ยกเลิกการบันทึก'); return; }
     }
 
-    var btn = $('btnSave');
-    var label = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = 'กำลังบันทึก...';
+    var state = $('saveState');
+    if (state) { state.textContent = 'กำลังบันทึก...'; state.className = 'ml-auto flex-none text-[12px] font-semibold text-brand'; }
 
     try {
       // ส่งเป็น text/plain เพื่อไม่ให้เบราว์เซอร์ยิง preflight ซึ่ง Apps Script ไม่รองรับ
@@ -713,17 +715,17 @@
       }
       try { localStorage.setItem(PIN_KEY, pin); } catch (e) {}
       toast('บันทึกขึ้นคลังกลางแล้ว ' + out.albums + ' อัลบั้ม ทุกเครื่องรีเฟรชแล้วเห็นเลย');
+      if (state) { state.textContent = '✓ บันทึกแล้ว'; state.className = 'ml-auto flex-none text-[12px] font-semibold text-emerald-600'; }
+      setTimeout(function () { if (state && state.textContent === '✓ บันทึกแล้ว') state.textContent = ''; }, 2500);
     } catch (err) {
-      toast('บันทึกไม่สำเร็จ: ' + (err && err.message ? err.message : err) + ' · กดปุ่มดาวน์โหลดเก็บไว้ก่อนได้');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = label;
+      toast('บันทึกไม่สำเร็จ: ' + (err && err.message ? err.message : err) + ' · ลองทำซ้ำอีกครั้ง');
+      if (state) { state.textContent = '⚠ บันทึกไม่สำเร็จ'; state.className = 'ml-auto flex-none text-[12px] font-semibold text-red-600'; }
     }
   }
 
-  $('btnSave').addEventListener('click', async function () {
+  // ไม่มีปุ่มบันทึกบนหัวเว็บแล้ว เหลือปุ่มสำรองท้ายหน้า ใช้เฉพาะตอนต่อคลังกลางไม่ได้
+  $('btnBackup').addEventListener('click', async function () {
     if (!albums.length) { toast('ยังไม่มีอัลบั้มให้บันทึก'); return; }
-    if (SYNC_URL) { return saveCloud(); }
     if (!IS_LOCAL) { download(); return; }
     var body = payload();
     try {
@@ -732,14 +734,8 @@
       if (!res.ok) throw new Error(txt || res.status);
       toast('บันทึกแล้ว: ' + ALBUMS_FILE + ' (' + Math.round(body.length / 1024) + ' KB)');
     } catch (err) {
-      toast('บันทึกลงเครื่องไม่ได้ กดปุ่มดาวน์โหลดแทน');
+      download();
     }
-  });
-
-  $('btnDownload').addEventListener('click', download);
-
-  window.addEventListener('beforeunload', function (e) {
-    if (albums.length) { e.preventDefault(); e.returnValue = ''; }
   });
 
   /* ---------- เริ่มทำงาน ---------- */
@@ -771,15 +767,14 @@
 
   async function boot() {
     if (SYNC_URL) {
-      $('btnSave').textContent = 'บันทึก';
-      $('hint').innerHTML = 'กดรูปเพื่อเลือก · กดค้าง Shift แล้วกดอีกรูปเพื่อเลือกทั้งช่วง · เลือกแล้วแถบด้านบนจะโผล่ให้กด “เพิ่มเข้าอัลบั้ม” หรือ “เอาออกจากอัลบั้ม”' +
-        '<br />แก้รูปเสร็จแล้วกด “บันทึก” ครั้งเดียว ทุกเครื่องรีเฟรชแล้วเห็นเหมือนกัน · เพิ่ม เปลี่ยนชื่อ ลบอัลบั้ม และลบรูป ระบบบันทึกให้ทันทีอยู่แล้ว' +
+      $('hint').innerHTML = 'กดรูปเพื่อเลือก · กดค้าง Shift แล้วกดอีกรูปเพื่อเลือกทั้งช่วง · เลือกแล้วแถบปุ่มจะโผล่เหนือรูปให้กด “เพิ่มเข้าอัลบั้ม” หรือ “เอาออกจากอัลบั้ม”' +
+        '<br />ทุกการแก้ไขระบบบันทึกขึ้นคลังกลางให้ทันที ไม่ต้องกดบันทึกเอง ทุกเครื่องรีเฟรชแล้วเห็นเหมือนกัน' +
         '<br /><span class="text-red-600 font-semibold">ปุ่ม “ลบรูป”</span> เอารูปออกจากคลังถาวร หายจากหน้าแรก หน้าอัลบั้ม และผลค้นหาด้วยใบหน้า (ไฟล์ในไดรฟ์ยังอยู่)';
-    } else if (!IS_LOCAL) {
-      $('btnSave').textContent = 'ดาวน์โหลด';
-      $('btnDownload').classList.add('hidden');
+    } else {
+      // ต่อคลังกลางไม่ได้ ต้องมีทางเก็บงานไว้เอง
+      $('btnBackup').classList.remove('hidden');
       $('hint').innerHTML = 'กดรูปเพื่อเลือก · กดค้าง Shift แล้วกดอีกรูปเพื่อเลือกทั้งช่วง' +
-        '<br />งานที่ทำค้างไว้ถูกเก็บในเบราว์เซอร์นี้เองอัตโนมัติ ปิดแล้วเปิดใหม่ก็ยังอยู่';
+        '<br />ตอนนี้ยังไม่ได้ต่อคลังกลาง งานที่ทำถูกเก็บในเบราว์เซอร์นี้เองอัตโนมัติ · กด “ดาวน์โหลดไฟล์สำรอง” เก็บไฟล์ไว้ด้วยก็ได้';
     }
 
     try {
