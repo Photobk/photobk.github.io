@@ -393,6 +393,20 @@
         $('fAlbum').appendChild(o);
       });
     } catch (e) { /* ยังไม่มีอัลบั้มก็สร้างใหม่ได้ */ }
+
+    // มาจากปุ่ม "เพิ่มรูป" ในหน้าจัดการอัลบั้ม ให้เลือกอัลบั้มนั้นไว้ให้เลย
+    try {
+      var want = new URLSearchParams(location.search).get('album');
+      if (want) {
+        var hit = false;
+        var opts = $('fAlbum').options;
+        for (var k = 0; k < opts.length; k++) { if (opts[k].value === want) hit = true; }
+        if (hit) {
+          $('fAlbum').value = want;
+          $('fAlbum').dispatchEvent(new Event('change'));
+        }
+      }
+    } catch (e) { /* เบราว์เซอร์เก่า ไม่เลือกให้ก็ได้ */ }
   }
 
   $('fAlbum').addEventListener('change', function () {

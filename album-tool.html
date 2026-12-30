@@ -17,6 +17,10 @@
   .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .tile.sel { outline: 3px solid #FF5A1F; outline-offset: -3px; }
   .tile.sel::after { content: '✓'; position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 999px; background: #FF5A1F; color: #fff; font-size: 12px; display: grid; place-items: center; }
+  /* ช่องเพิ่มรูป: ต่อท้ายแถวรูปย่อ กดแล้วไปหน้าอัปโหลดของอัลบั้มนั้น */
+  .tile-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #fff; border: 2px dashed rgba(27,31,35,.22); color: rgba(27,31,35,.55); font-size: 11.5px; font-weight: 600; text-decoration: none; }
+  .tile-add:hover { border-color: #FF5A1F; color: #FF5A1F; background: rgba(255,90,31,.05); }
+  .tile-add svg { width: 26px; height: 26px; }
   .tag { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; line-height: 1.3; padding: 3px 4px; color: #fff; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .num { position: absolute; top: 3px; left: 4px; font-size: 9.5px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
   .btn { height: 38px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600; border: 1px solid rgba(27,31,35,.15); background: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -78,23 +82,6 @@
       <button id="btnSave" class="btn btn-main">บันทึก</button>
     </div>
   </div>
-
-  <!-- แถบการกระทำ โผล่เมื่อเลือกรูปไว้ -->
-  <div id="selbar" class="hidden border-t border-black/5 bg-brand/5">
-    <div class="max-w-7xl mx-auto px-3 py-2 flex items-center gap-2 flex-wrap">
-      <span id="selCount" class="text-[13px] font-semibold"></span>
-      <button id="btnAssign" class="btn btn-main">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-        <span id="assignLabel">เพิ่มเข้าอัลบั้ม</span>
-      </button>
-      <button id="btnUnassign" class="btn">เอาออกจากอัลบั้ม</button>
-      <button id="btnDelete" class="btn btn-del">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-        ลบรูป
-      </button>
-      <button id="btnNone" class="btn ml-auto">ยกเลิกการเลือก</button>
-    </div>
-  </div>
 </header>
 
 <main class="max-w-7xl mx-auto px-3 py-4">
@@ -138,6 +125,24 @@
     <p id="hint" class="text-[12.5px] text-ink/55 mb-3">
       กดรูปเพื่อเลือก · กดค้าง Shift แล้วกดอีกรูปเพื่อเลือกทั้งช่วง
     </p>
+
+    <!-- แถบการกระทำ โผล่เมื่อเลือกรูปไว้ -->
+    <div id="selbar" class="hidden sticky top-[54px] z-20 mb-2 rounded-xl border border-brand/30 bg-brand/10 backdrop-blur shadow-sm">
+      <div class="px-2.5 py-2 flex items-center gap-2 flex-wrap">
+        <span id="selCount" class="text-[13px] font-semibold"></span>
+        <button id="btnAssign" class="btn btn-main">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span id="assignLabel">เพิ่มเข้าอัลบั้ม</span>
+        </button>
+        <button id="btnUnassign" class="btn">เอาออกจากอัลบั้ม</button>
+        <button id="btnDelete" class="btn btn-del">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+          ลบรูป
+        </button>
+        <button id="btnNone" class="btn ml-auto">ยกเลิกการเลือก</button>
+      </div>
+    </div>
+
     <div id="grid" class="grid gap-1.5" style="grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));"></div>
     <p id="empty" class="hidden text-center text-ink/50 py-10 text-[13.5px]">ไม่มีรูปในมุมมองนี้</p>
   </section>
@@ -351,6 +356,13 @@
       '</div>';
   }
 
+  // ช่องสุดท้ายของแถวรูป: กดแล้วไปหน้าอัปโหลด พร้อมเลือกอัลบั้มนี้ไว้ให้
+  function addTileHtml(href) {
+    return '<a class="tile tile-add" href="' + esc(href) + '" title="เพิ่มรูปเข้าอัลบั้มนี้" aria-label="เพิ่มรูปเข้าอัลบั้มนี้">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>' +
+      '<span>เพิ่มรูป</span></a>';
+  }
+
   function renderGrid() {
     // ปกติหน้านี้โชว์แค่รายการอัลบั้ม จะเห็นรูปก็ต่อเมื่อกดเปิดดูอัลบั้มใดอัลบั้มหนึ่ง
     if (filter === 'off') {
@@ -368,7 +380,8 @@
     }
     var fa = albumBySlug(filter);
     $('photoTitle').textContent = fa ? 'รูปในอัลบั้มนี้' : (filter === 'none' ? 'รูปที่ยังไม่เข้าอัลบั้ม' : 'รูปทั้งหมด');
-    $('grid').innerHTML = view.map(tileHtml).join('');
+    var addHref = 'admin.html' + (fa ? ('?album=' + encodeURIComponent(fa.slug)) : '');
+    $('grid').innerHTML = view.map(tileHtml).join('') + addTileHtml(addHref);
     $('empty').classList.toggle('hidden', view.length > 0);
     lastClicked = -1;
     lazyLoad();
@@ -406,7 +419,7 @@
 
   $('grid').addEventListener('click', function (e) {
     var node = e.target.closest('.tile');
-    if (!node) return;
+    if (!node || !node.hasAttribute('data-pi')) return; // ช่อง "เพิ่มรูป" เป็นลิงก์ ไม่ใช่รูปที่เลือกได้
     var pi = +node.getAttribute('data-pi');
     var vpos = view.indexOf(pi);
 
