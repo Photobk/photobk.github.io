@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>คลังรูปภาพจังหวัดบึงกาฬ — ค้นหารูปตัวเองด้วยเซลฟี่รูปเดียว</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M17.6 10.4h8.8l2.3 4.3H15.3z' fill='%2348535F'/><rect x='4' y='13.6' width='40' height='27' rx='7' fill='%23333D48'/><rect x='6.6' y='15.8' width='34.8' height='9.6' rx='4.8' fill='%23ffffff' opacity='.16'/><circle cx='24' cy='27.6' r='10.6' fill='%23FF5A1F'/><circle cx='24' cy='27.6' r='7.6' fill='%230F161E'/><circle cx='21' cy='24.4' r='2.2' fill='%23ffffff' opacity='.55'/><circle cx='37.6' cy='19.4' r='2.1' fill='%23FFD9A0'/></svg>">
+<meta name="description" content="อัปโหลดเซลฟี่หนึ่งรูป แล้วระบบจะคัดรูปที่มีคุณจากคลังรูปภาพจังหวัดบึงกาฬให้ ทำงานในเครื่องคุณเอง รูปไม่ถูกส่งขึ้นเซิร์ฟเวอร์" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="คลังรูปภาพจังหวัดบึงกาฬ — ค้นหารูปตัวเองด้วยเซลฟี่รูปเดียว" />
+<meta property="og:description" content="อัปโหลดเซลฟี่หนึ่งรูป แล้วระบบจะคัดรูปที่มีคุณจากคลังรูปภาพจังหวัดบึงกาฬให้ ทำงานในเครื่องคุณเอง รูปไม่ถูกส่งขึ้นเซิร์ฟเวอร์" />
+<meta name="twitter:card" content="summary" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: { brand: '#FF5A1F', ink: '#1B1F23', paper: '#FAF7F2' },
+        fontFamily: { thai: ['"Noto Sans Thai"', 'system-ui', 'sans-serif'] }
+      }
+    }
+  };
+</script>
+<style>
+  body { font-family: 'Noto Sans Thai', system-ui, sans-serif; }
+  .card-hover { transition: transform .18s ease, box-shadow .18s ease; }
+  .card-hover:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(27,31,35,.13); }
+  /* หัวเรื่องบรรทัดเดียว โตตามจอ บนมือถือจะกว้างเกือบเต็มขอบ บนจอใหญ่หยุดที่ 40px */
+  .hero-title { font-size: clamp(22px, 8.6vw, 40px); }
+  /* iOS จะซูมหน้าเองถ้าแตะช่องพิมพ์ที่ตัวอักษรเล็กกว่า 16px จึงต้องกันไว้ */
+  @media (max-width: 639px) {
+    input, select, textarea { font-size: 16px !important; }
+  }
+</style>
+</head>
+<body class="bg-paper text-ink antialiased">
+
+<header class="sticky top-0 z-20 bg-paper/90 backdrop-blur border-b border-black/5">
+  <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+    <a href="index.html" class="flex items-center gap-2 font-bold tracking-tight">
+      <!-- โลโก้กล้องสามมิติ วาดด้วย SVG ล้วน ไม่มีกรอบพื้นหลัง และคมทุกขนาดหน้าจอ -->
+      <svg class="w-9 h-9 shrink-0 -ml-0.5" viewBox="0 0 48 48" aria-hidden="true">
+        <defs>
+          <linearGradient id="camBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#5E6B78" /><stop offset=".5" stop-color="#39434E" /><stop offset="1" stop-color="#1C232B" />
+          </linearGradient>
+          <linearGradient id="camRing" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#FFC09A" /><stop offset=".45" stop-color="#FF5A1F" /><stop offset="1" stop-color="#A8330A" />
+          </linearGradient>
+          <radialGradient id="camGlass" cx=".34" cy=".28" r=".85">
+            <stop offset="0" stop-color="#7FB6E2" /><stop offset=".42" stop-color="#1D3B55" /><stop offset="1" stop-color="#060A10" />
+          </radialGradient>
+          <linearGradient id="camGloss" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff" stop-opacity=".42" /><stop offset="1" stop-color="#fff" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="24" cy="43.4" rx="14.5" ry="2.5" fill="#1B1F23" opacity=".16" />
+        <path d="M17.6 10.4h8.8l2.3 4.3H15.3z" fill="#48535F" />
+        <rect x="4" y="13.6" width="40" height="27" rx="7" fill="url(#camBody)" />
+        <rect x="6.6" y="15.8" width="34.8" height="9.6" rx="4.8" fill="url(#camGloss)" />
+        <circle cx="24" cy="27.6" r="10.6" fill="url(#camRing)" />
+        <circle cx="24" cy="27.6" r="8.4" fill="#131921" />
+        <circle cx="24" cy="27.6" r="7.1" fill="url(#camGlass)" />
+        <ellipse cx="20.9" cy="24.2" rx="2.9" ry="1.9" fill="#fff" opacity=".58" transform="rotate(-35 20.9 24.2)" />
+        <circle cx="37.6" cy="19.4" r="2.1" fill="#FFD9A0" />
+        <circle cx="37.6" cy="19.4" r=".95" fill="#fff" />
+      </svg>
+      <span>จังหวัดบึงกาฬ</span>
+    </a>
+    <a href="admin.html" class="text-[13px] font-semibold text-brand hover:underline">⬆ อัปโหลดรูป</a>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-4 pb-16">
+
+  <section class="pt-6 pb-5 sm:pt-3 sm:pb-3 text-center">
+    <!-- หัวเรื่องบรรทัดเดียวเสมอ ขนาดโตตามความกว้างจอ จะได้เต็มขอบซ้ายขวาพอดี -->
+    <h1 class="hero-title font-bold leading-tight whitespace-nowrap">
+      คลังรูปภาพ <span class="text-brand">จังหวัดบึงกาฬ</span>
+    </h1>
+    <p class="mt-3 sm:mt-1.5 text-ink/65 text-[15px] leading-relaxed sm:leading-snug max-w-xl mx-auto">
+      ไม่ต้องไล่ดูรูปทีละพัน เลือกอัลบั้ม อัปโหลดรูปหน้าตัวเอง แล้วระบบจะคัดเฉพาะรูปที่มีคุณให้
+    </p>
+    <div class="mt-4 sm:mt-2 inline-flex items-center gap-2 text-[12.5px] sm:text-[12px] bg-white border border-black/5 rounded-full px-4 py-2 sm:px-3.5 sm:py-1.5 text-ink/70">
+      <span>🔒</span><span>รูปคุณที่อัปโหลดประมวลผลในเครื่องคุณเอง ไม่ถูกอัปโหลดไปไหน</span>
+    </div>
+  </section>
+
+  <section id="searchSection">
+    <div class="flex items-end justify-between mb-2">
+      <h2 class="text-lg sm:text-base font-bold">ช่องค้นหา</h2>
+      <span id="eventCount" class="text-[12.5px] text-ink/50"></span>
+    </div>
+
+    <!-- ค้นชื่อกิจกรรม พิมพ์ไม่ตรงเป๊ะก็หาเจอ -->
+    <div id="findWrap" class="hidden mb-2">
+      <div class="relative">
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-ink/40 pointer-events-none">🔍</span>
+        <input id="findAlbum" type="search" autocomplete="off" enterkeyhint="search"
+          class="w-full h-11 sm:h-10 rounded-xl border border-black/10 bg-white pl-9 pr-10 text-[14px]"
+          placeholder="ค้นชื่อกิจกรรม เช่น ประชุม วันเด็ก ศูนย์คนพิการ" />
+        <button id="findClear" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-ink/45 hover:bg-black/5" aria-label="ล้างคำค้น">✕</button>
+      </div>
+      <p id="findMsg" class="hidden text-[12px] text-ink/55 mt-1.5"></p>
+    </div>
+
+    <!-- เรียงลำดับอัลบั้ม ช่องคลังรวมอยู่บนสุดเสมอ -->
+    <div id="sortWrap" class="hidden items-center gap-2 mb-2">
+      <label for="sortBy" class="text-[12.5px] text-ink/55">เรียงอัลบั้ม</label>
+      <select id="sortBy" class="h-9 rounded-xl border border-black/10 bg-white px-2.5 text-[13px] font-semibold">
+        <option value="new">ล่าสุดก่อน (เพิ่มทีหลัง)</option>
+        <option value="old">เก่าสุดก่อน (เพิ่มก่อน)</option>
+        <option value="name">ชื่อ ก-ฮ</option>
+        <option value="count">รูปเยอะสุด</option>
+      </select>
+    </div>
+
+    <div id="eventList" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+
+    <p id="albumNote" class="hidden text-[12px] text-ink/45 mt-3">ช่องแรกคือคลังรูปรวมทุกอัลบั้ม ช่องถัดไปคือแต่ละอัลบั้ม กดช่องไหนก็ค้นเฉพาะช่องนั้น สลับขอบเขตได้ในหน้าค้นหา</p>
+    <p id="draftNote" class="hidden text-[12px] mt-2 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3 py-2">
+      อัลบั้มเหล่านี้มาจากฉบับร่างในเครื่องนี้ คนอื่นยังไม่เห็น ถ้าอยากให้ทุกคนเห็น ให้กด “ดาวน์โหลดไฟล์อัลบั้ม” ใน
+      <a href="album-tool.html" class="underline font-semibold">หน้าจัดการอัลบั้ม</a> แล้วส่งไฟล์ให้ผู้ดูแลอัปขึ้นเว็บ
+    </p>
+
+    <div id="eventEmpty" class="hidden bg-white border border-dashed border-black/15 rounded-2xl p-8 text-center">
+      <div class="text-3xl mb-2">📷</div>
+      <p class="font-semibold">ยังไม่มีอัลบั้มรูปภาพ</p>
+      <p class="text-[13.5px] text-ink/60 mt-1">
+        สร้างอัลบั้มแรกได้ที่หน้า <a href="admin.html" class="text-brand font-semibold underline">อัปโหลดรูป</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="mt-12">
+    <h2 class="text-lg font-bold mb-3">ทำงานยังไง</h2>
+    <div class="grid gap-3 sm:grid-cols-3">
+      <div class="bg-white rounded-2xl p-5 border border-black/5">
+        <div class="w-9 h-9 rounded-xl bg-brand/10 text-brand grid place-items-center font-bold mb-3">1</div>
+        <p class="font-semibold text-[15px]">เลือกอัลบั้มที่ต้องการ</p>
+        <p class="text-[13.5px] text-ink/60 mt-1">อัลบั้มแต่ละชุดถูกอ่านใบหน้าไว้ล่วงหน้าแล้ว</p>
+      </div>
+      <div class="bg-white rounded-2xl p-5 border border-black/5">
+        <div class="w-9 h-9 rounded-xl bg-brand/10 text-brand grid place-items-center font-bold mb-3">2</div>
+        <p class="font-semibold text-[15px]">ถ่ายหรือเลือกเซลฟี่</p>
+        <p class="text-[13.5px] text-ink/60 mt-1">ขอรูปที่เห็นหน้าชัด ไม่ใส่แว่นดำ ยิ่งตรงหน้ายิ่งดี</p>
+      </div>
+      <div class="bg-white rounded-2xl p-5 border border-black/5">
+        <div class="w-9 h-9 rounded-xl bg-brand/10 text-brand grid place-items-center font-bold mb-3">3</div>
+        <p class="font-semibold text-[15px]">กดค้นหา แล้วโหลดรูป</p>
+        <p class="text-[13.5px] text-ink/60 mt-1">ผลลัพธ์เรียงจากคล้ายที่สุด กดเปิดรูปเต็มหรือบันทึกได้เลย</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="border-t border-black/5 py-8 text-center">
+  <a href="https://line.me/R/ti/p/aWymyNqxvB" rel="noopener"
+     class="inline-flex items-center gap-2 h-11 px-5 rounded-full bg-[#06C755] text-white font-semibold text-[14px] shadow-sm hover:bg-[#05b34c] transition-colors">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+      <path d="M12 2C6.48 2 2 5.74 2 10.35c0 4.13 3.56 7.59 8.37 8.24.33.07.78.22.89.5.1.26.07.66.03.92l-.14.86c-.04.26-.2 1.01.89.55 1.1-.46 5.9-3.48 8.05-5.95C21.5 13.8 22 12.14 22 10.35 22 5.74 17.52 2 12 2ZM8.1 13.2H6.06a.53.53 0 0 1-.53-.53V8.6c0-.29.24-.53.53-.53.3 0 .53.24.53.53v3.54H8.1c.29 0 .53.24.53.53 0 .29-.24.53-.53.53Zm2.07-.53c0 .29-.24.53-.53.53a.53.53 0 0 1-.53-.53V8.6c0-.29.24-.53.53-.53.29 0 .53.24.53.53v4.07Zm4.9 0c0 .23-.15.43-.37.5a.6.6 0 0 1-.17.03.53.53 0 0 1-.43-.21l-2.09-2.84v2.52c0 .29-.23.53-.53.53a.53.53 0 0 1-.53-.53V8.6c0-.23.15-.43.37-.5a.52.52 0 0 1 .6.18l2.09 2.85V8.6c0-.29.24-.53.53-.53.29 0 .53.24.53.53v4.07Zm3.29-2.56c.29 0 .53.24.53.53 0 .3-.24.53-.53.53h-1.5v.97h1.5c.29 0 .53.24.53.53 0 .29-.24.53-.53.53h-2.04a.53.53 0 0 1-.53-.53V8.6c0-.29.24-.53.53-.53h2.04c.29 0 .53.24.53.53 0 .3-.24.53-.53.53h-1.5v.98h1.5Z"/>
+    </svg>
+    แอดไลน์ติดต่อ อาร์ม พมจ. ผู้ดูแลระบบ
+  </a>
+</footer>
+
+<script src="assets/sync-config.js"></script>
+<script src="assets/album-store.js"></script>
+<script>
+(function () {
+  var listEl = document.getElementById('eventList');
+  var emptyEl = document.getElementById('eventEmpty');
+  var countEl = document.getElementById('eventCount');
+  var hiddenCount = 0;    // จำนวนรูปที่ผู้ดูแลสั่งลบ ต้องหักออกจากยอดรวม
+  var eventsList = [];
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function thaiDate(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d)) return iso;
+    var months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+    return d.getDate() + ' ' + months[d.getMonth()] + ' ' + (d.getFullYear() + 543);
+  }
+
+  /**
+   * ช่องหนึ่งช่องในตารางค้นหา ใช้ได้ทั้งคลังรวมและอัลบั้มย่อย
+   * o = {color, name, meta, credit, count, searchHref, browseHref, badge, preview:{covers,cover}, showMore}
+   */
+  function slotCard(o) {
+    var c = o.color;
+    var cnt = o.count ? o.count.toLocaleString('th-TH') + ' รูป' : '';
+    var browse = o.browseHref
+      ? '<a href="' + o.browseHref + '" class="text-[12.5px] font-semibold shrink-0" style="color:' + c + '">ดูรูปทั้งหมด</a>'
+      : '<span></span>';
+    return '<div class="card-hover bg-white rounded-2xl overflow-hidden border flex flex-col" style="border-color:' + c + '55">' +
+      '<div class="h-1.5" style="background:' + c + '"></div>' +
+      '<a class="block relative aspect-[16/10] sm:aspect-[16/9] bg-black/5 overflow-hidden" href="' + o.searchHref + '">' +
+        '<div class="absolute inset-0"' + (o.previewId ? ' id="' + o.previewId + '"' : '') + '>' +
+          previewHtml(o.preview, o.count, !!o.showMore) + '</div>' +
+        (o.badge ? '<span class="absolute top-2 left-2 text-[11px] font-semibold text-white px-2.5 py-1 rounded-full shadow" style="background:' + c + 'ee">' +
+          esc(o.badge) + '</span>' : '') +
+      '</a>' +
+      '<div class="p-4 sm:p-3 flex-1 flex flex-col">' +
+        '<a href="' + o.searchHref + '" class="font-semibold leading-snug flex items-center gap-2">' +
+          '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:' + c + '"></span>' +
+          '<span class="truncate">' + esc(o.name) + '</span>' +
+        '</a>' +
+        (o.meta ? '<p class="text-[12.5px] text-ink/55 mt-1 truncate">' + esc(o.meta) + '</p>' : '') +
+        // เครดิตภาพ บอกว่ารูปชุดนี้มาจากสำนักงานไหน
+        (o.credit ? '<p class="text-[12px] text-ink/45 mt-0.5 truncate" title="' + esc(o.credit) + '">📷 เครดิต: ' +
+          esc(o.credit) + '</p>' : '') +
+        '<div class="mt-auto pt-3 sm:pt-2 flex items-center justify-between gap-3">' +
+          (cnt ? '<span class="text-[12.5px] font-semibold" style="color:' + c + '">' + cnt + '</span>' : '<span></span>') +
+          browse +
+        '</div>' +
+        '<a href="' + o.searchHref + '" class="mt-3 sm:mt-2 block text-center text-[13px] sm:text-[12.5px] font-semibold text-white rounded-xl py-2.5 sm:py-1.5" style="background:' + c + '">🔍 ค้นหารูปตัวเอง</a>' +
+      '</div></div>';
+  }
+
+  /** สีประจำช่องคลังรวม จงใจให้ต่างจากสีอัลบั้มทุกสี จะได้แยกออกทันที */
+  var BASE_COLOR = '#1F2937';
+
+  function card(ev) {
+    return slotCard({
+      color: BASE_COLOR,
+      name: ev.name,
+      meta: [thaiDate(ev.date), ev.place].filter(Boolean).join(' · '),
+      count: Math.max(0, Number(ev.photoCount || 0) - hiddenCount),
+      searchHref: 'event.html?e=' + encodeURIComponent(ev.slug),
+      browseHref: '',
+      badge: 'คลังรวมทุกอัลบั้ม',
+      previewId: 'basePrev',
+      preview: { covers: pickCovers(4), cover: ev.cover },
+      showMore: false
+    });
+  }
+
+  /* ---------- รูปตัวอย่างในช่องคลังรวม สุ่มสลับให้เห็นรูปใหม่ ๆ ด้วย ---------- */
+
+  var basePool = [];           // รูปทั้งหมดที่เอามาสุ่มโชว์ เรียงรูปใหม่ไว้ต้น ๆ
+  var baseFallback = [];       // รูปจาก events.json ใช้ตอนยังโหลดอัลบั้มไม่เสร็จ
+
+  /** สุ่มรูปมา n ใบแบบไม่ซ้ำ ถ้ามีน้อยกว่าที่ขอก็คืนเท่าที่มี */
+  function pickCovers(n) {
+    var pool = basePool.length ? basePool : baseFallback;
+    if (pool.length <= n) return pool.slice();
+    var rest = pool.slice(), out = [];
+    while (out.length < n && rest.length) {
+      out.push(rest.splice(Math.floor(Math.random() * rest.length), 1)[0]);
+    }
+    return out;
+  }
+
+  /** เปลี่ยนรูปตัวอย่างในช่องคลังรวมเป็นชุดใหม่ */
+  function rotateBase() {
+    var box = document.getElementById('basePrev');
+    if (!box) return;
+    var list = pickCovers(4);
+    if (!list.length) return;
+    box.style.transition = 'opacity .35s ease';
+    box.style.opacity = '0.25';
+    setTimeout(function () {
+      box.innerHTML = previewHtml({ covers: list }, 0, false);
+      box.style.opacity = '1';
+    }, 180);
+  }
+
+  /**
+   * รวมรูปสำหรับสุ่ม เอารูปหน้าปกของอัลบั้มใหม่สุดขึ้นก่อน
+   * อัลบั้มที่เพิ่งอัปจะถูกต่อท้ายรายการเสมอ จึงไล่จากท้ายมาหน้า
+   */
+  function buildBasePool(albums) {
+    var seen = {}, pool = [];
+    for (var i = albums.length - 1; i >= 0; i--) {
+      var cv = albums[i].covers || (albums[i].cover ? [albums[i].cover] : []);
+      for (var k = 0; k < cv.length; k++) {
+        if (cv[k] && !seen[cv[k]]) { seen[cv[k]] = true; pool.push(cv[k]); }
+      }
+    }
+    for (var j = 0; j < baseFallback.length; j++) {
+      if (baseFallback[j] && !seen[baseFallback[j]]) { seen[baseFallback[j]] = true; pool.push(baseFallback[j]); }
+    }
+    basePool = pool;
+  }
+
+  /** รูปรีวิวหนึ่งช่อง badge คือจำนวนรูปที่เหลือ โชว์ทับช่องสุดท้าย */
+  function pimg(u, cls, badge) {
+    return '<div class="relative overflow-hidden bg-black/5' + (cls ? ' ' + cls : '') + '">' +
+      '<img src="' + esc(u) + '" alt="" class="w-full h-full object-cover" loading="lazy" referrerpolicy="no-referrer" />' +
+      (badge ? '<span class="absolute inset-0 bg-black/45 text-white grid place-items-center text-[17px] font-bold">+' +
+        badge.toLocaleString('th-TH') + '</span>' : '') +
+      '</div>';
+  }
+
+  /** ใช้ได้ทั้งการ์ดคลังรูปและการ์ดอัลบั้ม showMore = โชว์ตัวเลข +N ทับช่องสุดท้ายไหม */
+  function previewHtml(a, total, showMore) {
+    var list = (a.covers && a.covers.length ? a.covers : (a.cover ? [a.cover] : [])).slice(0, 4);
+    if (!list.length) return '<div class="w-full h-full grid place-items-center text-4xl bg-brand/10">📷</div>';
+    var more = (showMore && total > list.length) ? total - list.length : 0;
+    if (list.length === 1) return pimg(list[0], 'w-full h-full', 0);
+    var cells;
+    if (list.length === 2) {
+      cells = pimg(list[0], 'row-span-2', 0) + pimg(list[1], 'row-span-2', more);
+    } else if (list.length === 3) {
+      cells = pimg(list[0], 'row-span-2', 0) + pimg(list[1], '', 0) + pimg(list[2], '', more);
+    } else {
+      cells = pimg(list[0], '', 0) + pimg(list[1], '', 0) + pimg(list[2], '', 0) + pimg(list[3], '', more);
+    }
+    return '<div class="grid grid-cols-2 grid-rows-2 gap-[3px] w-full h-full bg-white">' + cells + '</div>';
+  }
+
+  // สีประจำอัลบั้ม ชุดเดียวกับหน้าแบ่งอัลบั้ม ถ้าไฟล์ไม่ได้ส่งสีมาก็ไล่ตามลำดับ
+  var ALBUM_COLORS = ['#E53935','#1E88E5','#43A047','#8E24AA','#FB8C00','#00897B','#D81B60','#3949AB','#7CB342','#F4511E','#00ACC1','#5E35B1'];
+
+  // คลังหลักที่เก็บดัชนีใบหน้า ใช้เป็นปลายทางของปุ่มค้นเฉพาะอัลบั้ม
+  var eventSlug = 'gallery';
+
+  function albumCard(a) {
+    return slotCard({
+      color: a._color,
+      name: a.name,
+      meta: [thaiDate(a.date), a.place].filter(Boolean).join(' · '),
+      credit: a.credit || '',
+      count: a.photos ? a.photos.length : 0,
+      searchHref: 'event.html?e=' + encodeURIComponent(eventSlug) + '&a=' + encodeURIComponent(a.slug),
+      browseHref: 'album.html?a=' + encodeURIComponent(a.slug),
+      badge: a._newest ? 'อัลบั้มล่าสุด' : 'อัลบั้ม',
+      preview: a,
+      showMore: true
+    });
+  }
+
+  /* ---------- เรียงลำดับอัลบั้ม ---------- */
+
+  var SORT_KEY = 'runphoto.albumSort';
+  var baseHtml = '';      // ช่องคลังรวม อยู่บนสุดเสมอ
+  var albumList = [];
+
+  /**
+   * อัลบั้มใหม่ถูกต่อท้ายรายการเสมอ ทั้งจากหน้าจัดการอัลบั้มและหน้าอัปโหลด
+   * ลำดับในไฟล์จึงเท่ากับลำดับการสร้าง ใช้เป็นตัวบอก "ล่าสุด" ได้ตรงที่สุด
+   */
+  function sortedAlbums(mode) {
+    var arr = albumList.slice();
+    if (mode === 'name') {
+      arr.sort(function (x, y) { return String(x.name).localeCompare(String(y.name), 'th'); });
+    } else if (mode === 'count') {
+      arr.sort(function (x, y) { return y.photos.length - x.photos.length; });
+    } else if (mode === 'old') {
+      arr.sort(function (x, y) { return x._pos - y._pos; });
+    } else {
+      arr.sort(function (x, y) { return y._pos - x._pos; });
+    }
+    return arr;
+  }
+
+  /* ---------- ค้นชื่อกิจกรรม ---------- */
+
+  /**
+   * ตัดสระ วรรณยุกต์ ช่องว่างและเครื่องหมายออก
+   * พิมพ์ "ประชม" หรือ "ประ ชุม" ก็ยังเจอ "ประชุม"
+   */
+  function norm(s) {
+    return String(s == null ? '' : s).toLowerCase()
+      .replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '')
+      .replace(/[\s\u200b.,\-_/()"'’“”:;]/g, '');
+  }
+
+  /** ระยะห่างของคำสองคำ นับจำนวนตัวที่ต้องแก้ ใช้จับคำพิมพ์ผิดเล็กน้อย */
+  function lev(a, b) {
+    var m = a.length, n = b.length;
+    if (!m) return n;
+    if (!n) return m;
+    var prev = [], cur = [], i, j;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      for (j = 0; j <= n; j++) prev[j] = cur[j];
+    }
+    return prev[n];
+  }
+
+  /** คำนี้อยู่ใน hay แบบใกล้เคียงไหม คืนจำนวนตัวที่ต่างกัน ถ้าไกลเกินคืน -1 */
+  function nearDist(hay, word, maxDist) {
+    if (hay.indexOf(word) >= 0) return 0;
+    if (word.length < 3) return -1;
+    var best = -1;
+    for (var w = word.length - maxDist; w <= word.length + maxDist; w++) {
+      if (w < 1) continue;
+      for (var i = 0; i + w <= hay.length; i++) {
+        var d = lev(hay.substr(i, w), word);
+        if (d <= maxDist && (best < 0 || d < best)) best = d;
+        if (best === 0) return 0;
+      }
+    }
+    return best;
+  }
+
+  /** คะแนนความตรงของอัลบั้มกับคำค้น ยิ่งมากยิ่งตรง 0 = ไม่ตรงเลย */
+  function matchScore(a, q) {
+    var hay = norm(a.name + ' ' + (a.place || '') + ' ' + (a.credit || '') + ' ' + thaiDate(a.date));
+    var nq = norm(q);
+    if (!nq) return 1;
+
+    var at = hay.indexOf(nq);
+    if (at >= 0) return 100 - Math.min(at, 50) / 100;   // เจอทั้งก้อน ตรงที่สุด
+
+    var toks = q.split(/\s+/).map(norm).filter(Boolean);
+    if (!toks.length) return 1;
+
+    var hits = 0, far = 0;
+    for (var i = 0; i < toks.length; i++) {
+      var max = toks[i].length <= 4 ? 1 : (toks[i].length <= 8 ? 2 : 3);
+      var d = nearDist(hay, toks[i], max);
+      if (d < 0) return 0;          // มีคำที่หาไม่เจอเลย ถือว่าไม่ใช่อัลบั้มนี้
+      hits++;
+      far += d;
+    }
+    return hits ? Math.max(1, 70 - far * 6) : 0;        // พิมพ์ผิดยิ่งเยอะ คะแนนยิ่งลด
+  }
+
+  function renderAlbums() {
+    var sel = document.getElementById('sortBy');
+    var mode = sel ? sel.value : 'new';
+    try { localStorage.setItem(SORT_KEY, mode); } catch (e) { /* ปิดที่เก็บไว้ ก็ไม่เป็นไร */ }
+
+    var box = document.getElementById('findAlbum');
+    var q = box ? box.value.trim() : '';
+    var arr = sortedAlbums(mode);
+
+    if (q) {
+      arr = arr.map(function (a) { return { a: a, s: matchScore(a, q) }; })
+        .filter(function (x) { return x.s > 0; })
+        .sort(function (x, y) { return y.s - x.s; })      // ตรงที่สุดอยู่บนสุด
+        .map(function (x) { return x.a; });
+    }
+
+    // กำลังค้นอยู่ ไม่ต้องโชว์ช่องคลังรวม เพราะไม่ใช่อัลบั้ม
+    listEl.innerHTML = (q ? '' : baseHtml) + arr.map(albumCard).join('');
+    rotateBase();
+
+    var msg = document.getElementById('findMsg');
+    var clr = document.getElementById('findClear');
+    if (clr) clr.classList.toggle('hidden', !q);
+    if (!msg) return;
+    if (!q) { msg.classList.add('hidden'); return; }
+    msg.textContent = arr.length
+      ? 'เจอ ' + arr.length + ' อัลบั้มที่ตรงกับ “' + q + '”'
+      : 'ไม่เจออัลบั้มที่ชื่อใกล้เคียง “' + q + '” ลองพิมพ์คำสั้นลง เช่น คำเดียว';
+    msg.classList.remove('hidden');
+  }
+
+  /** ช่องคลังรวม วาดใหม่ได้ เพราะยอดรูปต้องหักรูปที่ลบไปแล้วด้วย */
+  function renderBase() {
+    if (!eventsList.length) return;
+    var total = Math.max(0, Number(eventsList[0].photoCount || 0) - hiddenCount);
+    listEl.innerHTML = eventsList.map(card).join('');
+    countEl.textContent = eventsList.length > 1
+      ? eventsList.length + ' คลังรูป'
+      : (total ? 'ค้นจาก ' + total.toLocaleString('th-TH') + ' รูปพร้อมกัน' : '');
+  }
+
+  function loadAlbums() {
+    return AlbumStore.load().then(function (res) {
+      var albums = res.albums;
+      if (!albums.length) return;
+      // รูปที่ผู้ดูแลสั่งลบ ต้องไม่ถูกนับในยอดรวมของคลัง
+      if (res.hidden && res.hidden.length) hiddenCount = res.hidden.length;
+      // มีรูปจากทุกอัลบั้มแล้ว ช่องคลังรวมจะได้สุ่มรูปใหม่ ๆ มาโชว์ด้วย
+      buildBasePool(albums);
+      renderBase();
+      baseHtml = listEl.innerHTML;
+
+      // สีล็อกไว้ตั้งแต่ตอนโหลด สลับการเรียงแล้วสีประจำอัลบั้มต้องไม่เปลี่ยนตาม
+      albums.forEach(function (a, i) {
+        a.photos = a.photos || [];
+        a._color = a.color || ALBUM_COLORS[i % ALBUM_COLORS.length];
+        a._pos = i;
+      });
+      if (albums.length > 1) albums[albums.length - 1]._newest = true;
+      albumList = albums;
+
+      var sel = document.getElementById('sortBy');
+      var saved = '';
+      try { saved = localStorage.getItem(SORT_KEY) || ''; } catch (e) { saved = ''; }
+      if (saved) sel.value = saved;
+      sel.addEventListener('change', renderAlbums);
+      if (albums.length > 1) {
+        var sw = document.getElementById('sortWrap');
+        sw.classList.remove('hidden');
+        sw.classList.add('flex');
+
+        // ช่องค้นชื่อกิจกรรม โชว์เมื่อมีอัลบั้มให้ค้นจริง ๆ
+        var fw = document.getElementById('findWrap');
+        var fi = document.getElementById('findAlbum');
+        fw.classList.remove('hidden');
+        fi.addEventListener('input', renderAlbums);
+        fi.addEventListener('search', renderAlbums);   // กดกากบาทในช่องค้นของ Safari
+        fi.addEventListener('keydown', function (e) { if (e.key === 'Enter') fi.blur(); });
+        document.getElementById('findClear').addEventListener('click', function () {
+          fi.value = '';
+          renderAlbums();
+          fi.focus();
+        });
+      }
+
+      renderAlbums();
+      // สลับรูปตัวอย่างในช่องคลังรวมเรื่อย ๆ จะได้เห็นรูปหลายงานหมุนเวียนกันไป
+      if (basePool.length > 4) {
+        setInterval(function () {
+          if (!document.hidden) rotateBase();
+        }, 7000);
+      }
+      document.getElementById('albumNote').classList.remove('hidden');
+      if (res.source === 'draft') {
+        var dn = document.getElementById('draftNote');
+        // ถ้าเปิดคลังกลางไว้แล้วยังตกมาถึงฉบับร่าง แปลว่าต่อคลังกลางไม่ติด ต้องบอกให้ตรงเหตุ
+        if (AlbumStore.syncUrl()) {
+          dn.innerHTML = 'ตอนนี้ต่อคลังอัลบั้มกลางไม่ได้ กำลังแสดงฉบับร่างในเครื่องนี้ชั่วคราว คนอื่นยังไม่เห็น ' +
+            'ลองรีเฟรชอีกครั้ง หรือเข้า<a href="album-tool.html" class="underline font-semibold">หน้าจัดการอัลบั้ม</a>แล้วกดบันทึกใหม่';
+        }
+        dn.classList.remove('hidden');
+      }
+      var shown = albums.reduce(function (s, a) { return s + a.photos.length; }, 0);
+      if (countEl.textContent) {
+        countEl.textContent = countEl.textContent + ' · ' + albums.length + ' อัลบั้ม (' +
+          shown.toLocaleString('th-TH') + ' รูป)';
+      }
+    });
+  }
+
+  fetch('data/events.json', { cache: 'no-cache' })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (data) {
+      var list = Array.isArray(data) ? data : (data && data.events ? data.events : []);
+      var events = list.filter(function (e) { return e && e.slug && !e.hidden; });
+      if (!events.length) { emptyEl.classList.remove('hidden'); return; }
+      eventSlug = events[0].slug;
+      eventsList = events;
+      baseFallback = (events[0].covers && events[0].covers.length)
+        ? events[0].covers.slice()
+        : (events[0].cover ? [events[0].cover] : []);
+      renderBase();
+    })
+    .catch(function () { emptyEl.classList.remove('hidden'); })
+    .then(loadAlbums);
+})();
+</script>
+</body>
+</html>

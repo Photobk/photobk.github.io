@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>อัปโหลดรูปเข้าคลัง — คลังรูปภาพจังหวัดบึงกาฬ</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M17.6 10.4h8.8l2.3 4.3H15.3z' fill='%2348535F'/><rect x='4' y='13.6' width='40' height='27' rx='7' fill='%23333D48'/><rect x='6.6' y='15.8' width='34.8' height='9.6' rx='4.8' fill='%23ffffff' opacity='.16'/><circle cx='24' cy='27.6' r='10.6' fill='%23FF5A1F'/><circle cx='24' cy='27.6' r='7.6' fill='%230F161E'/><circle cx='21' cy='24.4' r='2.2' fill='%23ffffff' opacity='.55'/><circle cx='37.6' cy='19.4' r='2.1' fill='%23FFD9A0'/></svg>">
+<meta name="description" content="อัปโหลดรูปกิจกรรมเข้าคลัง สร้างอัลบั้มใหม่ และอ่านใบหน้าให้ค้นหาเจอทันที" />
+<meta name="robots" content="noindex" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="อัปโหลดรูปเข้าคลัง — คลังรูปภาพจังหวัดบึงกาฬ" />
+<meta property="og:description" content="อัปโหลดรูปกิจกรรม สร้างอัลบั้ม และอ่านใบหน้าให้ค้นหาเจอทันที" />
+<meta name="twitter:card" content="summary" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: {
+      colors: { brand: '#FF5A1F', ink: '#1B1F23', paper: '#FAF7F2' }
+    } }
+  };
+</script>
+<style>
+  body { font-family: 'Noto Sans Thai', system-ui, sans-serif; }
+  .inp { width: 100%; height: 44px; border-radius: 12px; border: 1px solid rgba(27,31,35,.15); padding: 0 12px; background: #fff; font-size: 14px; }
+  .inp:focus { outline: 2px solid rgba(255,90,31,.35); outline-offset: 1px; }
+  .lbl { font-size: 12.5px; font-weight: 600; color: rgba(27,31,35,.7); margin-bottom: 6px; display: block; }
+  .spin { animation: sp 1s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  #log { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
+  /* ช่องรหัส: จัดระยะตัวเลขให้อ่านง่าย แต่คำว่า "ใส่รหัส" ต้องไม่ถูกดึงจนสระลอย */
+  .pinbox { letter-spacing: .3em; text-indent: .3em; }
+  .pinbox::placeholder { letter-spacing: normal; text-indent: 0; }
+</style>
+</head>
+<body class="bg-paper text-ink antialiased">
+
+<!-- ด่านรหัส: ใส่ตั้งแต่กดเข้าหน้านี้ มี 2 ระดับ ผู้จัดการกับผู้ดูแล -->
+<div id="gate" class="fixed inset-0 z-50 bg-paper grid place-items-center px-4">
+  <div class="w-full max-w-[340px] text-center">
+    <div class="w-14 h-14 mx-auto rounded-2xl bg-brand/10 text-brand grid place-items-center text-2xl">🔒</div>
+    <h1 class="font-bold text-[19px] mt-3">สำหรับเจ้าหน้าที่</h1>
+    <p class="text-[13px] text-ink/60 mt-1">ใส่รหัสก่อนเข้าอัปโหลดรูปและจัดการอัลบั้ม</p>
+    <input id="gatePin" type="password" inputmode="numeric" autocomplete="off" placeholder="ใส่รหัส"
+      class="pinbox mt-4 w-full h-12 rounded-xl border border-black/15 px-4 text-center text-[16px] bg-white" />
+    <p id="gateErr" class="hidden text-[12.5px] text-red-600 mt-2">รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง</p>
+    <button id="gateGo" class="mt-3 w-full h-12 rounded-xl bg-brand text-white font-semibold">เข้าใช้งาน</button>
+    <a href="index.html" class="block mt-3 text-[13px] text-ink/55 hover:text-brand">← กลับหน้าคลังรูป</a>
+  </div>
+</div>
+
+<script>
+/* ด่านรหัสหน้าอัปโหลด เก็บแต่ลายนิ้วมือของรหัส ตัวเลขจริงไม่ได้อยู่ในไฟล์นี้
+   2554 = ผู้จัดการ อัปโหลด จัดอัลบั้ม เขียนข้อเสนอแนะได้
+   38000 = ผู้ดูแล ทำได้ทุกอย่าง รวมถึงเปิดอ่านข้อเสนอแนะ */
+(function () {
+  'use strict';
+  var SALT = 'runphoto-album-tool:';
+  var HASH_MANAGER = 'e561740fc67d5b4e311b2c8be355533528b2b025c246e6bb7e2d5b4f8a0bd0d8';
+  var HASH_ADMIN = 'a22afe41026664fae93f44e9edeccd88a87c837ddee34f5653044680c9e92b4a';
+  var ROLE_KEY = 'runphoto.role';            // จำระดับสิทธิ์ไว้เฉพาะแท็บนี้
+  var UNLOCK_KEY = 'runphoto.albums.unlock'; // เข้าหน้าจัดการอัลบั้มต่อได้เลย ไม่ต้องใส่ซ้ำ
+  var ALBUM_PIN_KEY = 'runphoto.albums.pin';
+  var UPLOAD_PIN_KEY = 'runphoto.upload.pin';
+  var VIEW_KEY = 'runphoto.feedback.view';
+  var VIEW_KEY_LS = 'runphoto.feedback.admin'; // จำรหัสผู้ดูแลไว้ทั้งเครื่อง ไม่ต้องใส่ซ้ำทุกครั้ง
+
+  function $(id) { return document.getElementById(id); }
+
+  async function sha256Hex(text) {
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+      return ('0' + b.toString(16)).slice(-2);
+    }).join('');
+  }
+
+  function applyRole(role, pin) {
+    try {
+      sessionStorage.setItem(ROLE_KEY, role);
+      sessionStorage.setItem(UNLOCK_KEY, '1');
+      if (pin) localStorage.setItem(ALBUM_PIN_KEY, pin);
+      // ผู้ดูแลเปิดอ่านข้อเสนอแนะได้ทันที ไม่ต้องใส่รหัสซ้ำในหน้านั้น
+      if (role === 'admin' && pin) {
+        sessionStorage.setItem(VIEW_KEY, pin);
+        localStorage.setItem(VIEW_KEY_LS, pin);
+      } else {
+        sessionStorage.removeItem(VIEW_KEY);
+        localStorage.removeItem(VIEW_KEY_LS);
+      }
+    } catch (e) { /* โหมดส่วนตัว */ }
+
+    // ใส่รหัสที่หน้านี้ไปแล้ว ใช้รหัสเดียวกันอัปโหลดเลย ไม่ต้องพิมพ์ซ้ำอีกช่อง
+    var fillPin = pin || '';
+    try {
+      if (pin) localStorage.setItem(UPLOAD_PIN_KEY, pin);
+      if (!fillPin) fillPin = localStorage.getItem(UPLOAD_PIN_KEY) || '';
+    } catch (e) { /* ข้ามไป */ }
+
+    function paint() {
+      var f = $('fPin');
+      if (f && fillPin) f.value = fillPin;
+      var w = $('pinWrap');
+      if (w && fillPin) w.classList.add('hidden');
+      var note = $('fbNote');
+      if (note) {
+        note.textContent = role === 'admin'
+          ? 'เขียนข้อเสนอแนะ และเปิดอ่านข้อความที่ส่งเข้ามาทั้งหมดได้'
+          : 'เขียนบอกผู้ดูแลได้เลย การเปิดอ่านทั้งหมดต้องใช้รหัสผู้ดูแล';
+      }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);
+    else paint();
+
+    var g = $('gate');
+    if (g) g.remove();
+  }
+
+  var already = '';
+  try { already = sessionStorage.getItem(ROLE_KEY) || ''; } catch (e) { already = ''; }
+  if (already === 'admin' || already === 'manager') {
+    var keep = '';
+    try { keep = localStorage.getItem(ALBUM_PIN_KEY) || ''; } catch (e) { keep = ''; }
+    applyRole(already, keep);
+    return;
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var inp = $('gatePin');
+    if (!inp) return;
+    setTimeout(function () { inp.focus(); }, 120);
+
+    async function go() {
+      var pin = (inp.value || '').trim();
+      if (!pin) return;
+      var btn = $('gateGo');
+      btn.disabled = true;
+      var hex = '';
+      try { hex = await sha256Hex(SALT + pin); } catch (e) { hex = ''; }
+
+      if (hex === HASH_ADMIN) { applyRole('admin', pin); return; }
+      if (hex === HASH_MANAGER) { applyRole('manager', pin); return; }
+
+      btn.disabled = false;
+      $('gateErr').classList.remove('hidden');
+      inp.value = '';
+      inp.focus();
+    }
+
+    $('gateGo').addEventListener('click', go);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    inp.addEventListener('input', function () { $('gateErr').classList.add('hidden'); });
+  });
+})();
+</script>
+
+<header class="sticky top-0 z-20 bg-paper/90 backdrop-blur border-b border-black/5">
+  <div class="max-w-3xl mx-auto px-4 h-14 flex items-center gap-3">
+    <a href="index.html" class="w-9 h-9 -ml-1 rounded-xl grid place-items-center hover:bg-black/5" aria-label="กลับ">←</a>
+    <p class="font-bold">อัปโหลดรูปเข้าคลัง</p>
+  </div>
+</header>
+
+<main class="max-w-3xl mx-auto px-4 pb-24 pt-4">
+
+  <!-- ยังไม่ได้เปิดคลังกลาง: อัปขึ้นเว็บไม่ได้ ทำได้แค่สร้างไฟล์ดัชนีให้ผู้ดูแลเอาไปวางเอง -->
+  <div id="offlineNote" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-4 mb-4 text-[13.5px]">
+    <p class="font-semibold">ยังเปิดระบบอัปโหลดไม่ได้</p>
+    <p class="mt-1 text-amber-900/80">
+      ต้องติดตั้งคลังกลาง (Google Apps Script) ก่อน รูปถึงจะขึ้นเว็บให้คนอื่นเห็นได้
+      ระหว่างนี้หน้านี้ยังอ่านใบหน้าให้ได้ แล้วดาวน์โหลดเป็นไฟล์ดัชนีให้ผู้ดูแลเอาไปวางเองตามเดิม
+    </p>
+  </div>
+
+  <a href="album-tool.html" class="flex items-center gap-3 bg-white rounded-2xl border border-black/5 p-4 mb-3 hover:border-brand/40">
+    <span class="w-9 h-9 rounded-xl bg-brand/10 text-brand grid place-items-center">🗂️</span>
+    <span class="min-w-0">
+      <span class="block font-semibold text-[14.5px]">จัดการอัลบั้ม</span>
+      <span class="block text-[12.5px] text-ink/60">เพิ่มอัลบั้ม เปลี่ยนชื่อ ลบอัลบั้ม และดูรูปในแต่ละอัลบั้ม</span>
+    </span>
+    <span class="ml-auto text-ink/40">→</span>
+  </a>
+
+  <!-- ช่องข้อเสนอแนะ ใครก็เขียนได้ ส่วนการเปิดอ่านต้องใส่รหัส -->
+  <a href="feedback.html" class="flex items-center gap-3 bg-white rounded-2xl border border-black/5 p-4 mb-4 hover:border-brand/40">
+    <span class="w-9 h-9 rounded-xl bg-brand/10 text-brand grid place-items-center">💬</span>
+    <span class="min-w-0">
+      <span class="block font-semibold text-[14.5px]">ข้อเสนอแนะ</span>
+      <span id="fbNote" class="block text-[12.5px] text-ink/60">เขียนบอกผู้ดูแลได้เลย การเปิดอ่านทั้งหมดต้องใช้รหัสผู้ดูแล</span>
+    </span>
+    <span class="ml-auto text-ink/40">→</span>
+  </a>
+
+  <!-- 1. ข้อมูลอัลบั้ม -->
+  <div class="bg-white rounded-2xl border border-black/5 p-5">
+    <h2 class="font-bold mb-1">1. ข้อมูลอัลบั้ม</h2>
+    <p class="text-[13px] text-ink/60 mb-4">รูปที่อัปรอบนี้จะเข้าอัลบั้มที่เลือกไว้ตรงนี้</p>
+
+    <label class="lbl" for="fAlbum">อัลบั้มปลายทาง</label>
+    <select id="fAlbum" class="inp mb-3">
+      <option value="">➕ สร้างอัลบั้มใหม่</option>
+    </select>
+
+    <div id="newAlbumFields" class="grid gap-3 sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <label class="lbl" for="fName">ชื่ออัลบั้ม</label>
+        <input id="fName" class="inp" placeholder="เช่น พิธีเปิดกิจกรรมจังหวัดบึงกาฬ" />
+      </div>
+      <div><label class="lbl" for="fDate">วันที่ (ไม่ใส่ก็ได้)</label><input id="fDate" type="date" class="inp" /></div>
+      <div><label class="lbl" for="fPlace">สถานที่ (ไม่ใส่ก็ได้)</label><input id="fPlace" class="inp" placeholder="ศาลากลางจังหวัดบึงกาฬ" /></div>
+      <div class="sm:col-span-2">
+        <label class="lbl" for="fCredit">เครดิตภาพ (ไม่ใส่ก็ได้)</label>
+        <input id="fCredit" class="inp" placeholder="เช่น สนง.พมจ.บึงกาฬ" />
+        <p class="text-[12px] text-ink/50 mt-1">ชื่อสำนักงานหรือผู้ถ่ายภาพ จะโชว์ที่การ์ดอัลบั้มหน้าแรกและหน้าอัลบั้ม</p>
+      </div>
+    </div>
+
+    <p id="albumInfo" class="hidden text-[13px] text-ink/65 mt-1"></p>
+  </div>
+
+  <!-- 2. เลือกรูปทั้งอัลบั้ม -->
+  <div class="bg-white rounded-2xl border border-black/5 p-5 mt-4">
+    <h2 class="font-bold mb-1">2. เลือกรูปทั้งอัลบั้ม</h2>
+    <p id="step2Hint" class="text-[13px] text-ink/60 mb-4">
+      ระบบจะย่อรูป อ่านใบหน้าในเครื่องคุณ แล้วส่งรูปขึ้น Google Drive ของสำนักงาน
+    </p>
+
+    <div class="flex flex-wrap gap-2">
+      <button id="btnFiles" class="h-11 px-4 rounded-xl bg-white border border-black/15 font-semibold text-[14px]">เลือกไฟล์รูป</button>
+      <button id="btnFolder" class="h-11 px-4 rounded-xl bg-white border border-black/15 font-semibold text-[14px]">เลือกทั้งโฟลเดอร์</button>
+      <span id="fileCount" class="self-center text-[13px] text-ink/60"></span>
+    </div>
+    <input id="inpFiles" type="file" accept="image/*" multiple class="hidden" />
+    <input id="inpFolder" type="file" accept="image/*" multiple webkitdirectory directory class="hidden" />
+
+    <div id="pinWrap" class="mt-4 hidden">
+      <label class="lbl" for="fPin">รหัสอัปโหลด</label>
+      <input id="fPin" type="password" class="inp" placeholder="รหัสที่ผู้ดูแลแจกให้" autocomplete="off" />
+      <p class="text-[12px] text-ink/50 mt-1">ปกติใช้รหัสเดียวกับตอนเข้าหน้านี้ ช่องนี้จะขึ้นมาเฉพาะตอนที่รหัสนั้นใช้กับคลังกลางไม่ได้</p>
+    </div>
+
+    <details class="mt-4">
+      <summary class="text-[13px] font-semibold text-ink/70 cursor-pointer">ตั้งค่าขั้นสูง</summary>
+      <div class="grid gap-3 sm:grid-cols-3 mt-3">
+        <div>
+          <label class="lbl" for="fMaxSide">ย่อรูปก่อนอัป (พิกเซล)</label>
+          <input id="fMaxSide" type="number" class="inp" value="1600" min="600" max="3000" step="100" />
+        </div>
+        <div>
+          <label class="lbl" for="fQuality">คุณภาพไฟล์</label>
+          <select id="fQuality" class="inp">
+            <option value="0.9">สูง (ไฟล์ใหญ่)</option>
+            <option value="0.82" selected>ปกติ</option>
+            <option value="0.72">ประหยัด (อัปเร็ว)</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl" for="fConf">ความมั่นใจขั้นต่ำ</label>
+          <input id="fConf" type="number" class="inp" value="0.2" min="0.1" max="0.9" step="0.05" />
+        </div>
+        <div class="sm:col-span-3" id="baseWrap">
+          <label class="lbl" for="fBase">ที่อยู่โฟลเดอร์รูปบนเว็บ (ใช้เฉพาะตอนสร้างไฟล์ดัชนีเอง)</label>
+          <input id="fBase" class="inp" placeholder="photos/album/" />
+        </div>
+      </div>
+      <p class="text-[12px] text-ink/50 mt-2">ย่อที่ 1600 พิกเซลพอสำหรับดูบนจอและอ่านใบหน้า ทำให้อัปเร็วขึ้นหลายเท่าและประหยัดที่ใน Drive</p>
+    </details>
+
+    <div class="flex gap-2 mt-4">
+      <button id="btnStart" class="flex-1 h-12 rounded-xl bg-brand text-white font-semibold disabled:opacity-40" disabled>อัปโหลดและอ่านใบหน้า</button>
+      <button id="btnStop" class="hidden h-12 px-5 rounded-xl bg-white border border-black/15 font-semibold">หยุด</button>
+    </div>
+
+    <div id="progWrap" class="hidden mt-4">
+      <div class="h-2 bg-black/10 rounded-full overflow-hidden">
+        <div id="progBar" class="h-full bg-brand transition-all" style="width:0%"></div>
+      </div>
+      <div class="flex items-center justify-between mt-2 text-[12.5px] text-ink/65">
+        <span id="progText">0 / 0</span>
+        <span id="progEta"></span>
+      </div>
+      <div id="log" class="mt-3 max-h-44 overflow-auto bg-black/[.03] rounded-xl p-3 text-ink/70 whitespace-pre-wrap"></div>
+    </div>
+  </div>
+
+  <!-- 3. เสร็จแล้ว -->
+  <div id="doneCard" class="hidden bg-white rounded-2xl border border-black/5 p-5 mt-4">
+    <h2 id="doneTitle" class="font-bold mb-1">3. เสร็จแล้ว</h2>
+    <p id="doneStat" class="text-[13px] text-ink/65 mb-4"></p>
+    <div class="flex flex-wrap gap-2">
+      <a id="btnOpenAlbum" class="hidden h-12 px-5 rounded-xl bg-brand text-white font-semibold flex items-center">เปิดดูอัลบั้ม</a>
+      <a id="btnTest" class="hidden h-12 px-5 rounded-xl bg-white border border-black/15 font-semibold flex items-center">ลองค้นหาด้วยใบหน้า</a>
+      <button id="btnRetry" class="hidden h-12 px-5 rounded-xl bg-brand text-white font-semibold">ลองปิดงานอีกครั้ง</button>
+      <button id="btnDownload" class="hidden h-12 px-5 rounded-xl bg-brand text-white font-semibold">ดาวน์โหลด faces_index.json</button>
+    </div>
+    <div id="offlineHelp" class="hidden mt-4">
+      <p class="lbl">วางไฟล์ไว้ที่</p>
+      <code id="savePath" class="block bg-black/[.04] rounded-xl p-3 text-[12.5px] break-all"></code>
+    </div>
+  </div>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+<script src="assets/face-core.js"></script>
+<script src="assets/sync-config.js"></script>
+<script src="assets/album-store.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var PIN_KEY = 'runphoto.upload.pin';
+  var SYNC_URL = (typeof window.RUNPHOTO_SYNC_URL === 'string' && /^https:\/\//.test(window.RUNPHOTO_SYNC_URL))
+    ? window.RUNPHOTO_SYNC_URL : '';
+
+  var files = [];
+  var albums = [];
+  var stopFlag = false;
+  var running = false;
+  var indexData = null;     // ใช้เฉพาะโหมดไม่มีคลังกลาง
+  var pending = null;       // รูปที่อัปขึ้น Drive แล้ว แต่ยังปิดงานอัลบั้มไม่สำเร็จ
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function log(msg) {
+    var box = $('log');
+    box.textContent += msg + '\n';
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function slugify(s) {
+    var out = String(s || '').trim().toLowerCase()
+      .replace(/[^a-z0-9\u0E00-\u0E7F\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+    return out || ('album-' + Date.now().toString(36));
+  }
+
+  function fmtSec(s) {
+    s = Math.max(0, Math.round(s));
+    if (s < 60) return s + ' วินาที';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + ' นาที ' + (s % 60) + ' วินาที';
+    return Math.floor(m / 60) + ' ชั่วโมง ' + (m % 60) + ' นาที';
+  }
+
+  /**
+   * ชื่อไฟล์ประจำรูปแต่ละใบ คิดจากชื่อไฟล์ + ขนาด + เวลาแก้ไขล่าสุด
+   * รูปใบเดิมอัปกี่ครั้งก็ได้ชื่อเดิมเสมอ ระบบจึงรู้ว่าซ้ำแล้วข้ามให้
+   * (ของเดิมใช้เวลาปัจจุบันเป็นตัวต่อท้าย อัปซ้ำรอบที่สองเลยกลายเป็นรูปใหม่)
+   */
+  function stableName(file) {
+    var name = String(file.name || 'photo.jpg');
+    var dot = name.lastIndexOf('.');
+    var stem = dot > 0 ? name.slice(0, dot) : name;
+    var ext = dot > 0 ? name.slice(dot) : '.jpg';
+    var key = name + '|' + (file.size || 0) + '|' + (file.lastModified || 0);
+    var h1 = 2166136261, h2 = 5381;
+    for (var i = 0; i < key.length; i++) {
+      var c = key.charCodeAt(i);
+      h1 = (h1 ^ c) >>> 0;
+      h1 = (h1 + ((h1 << 1) + (h1 << 4) + (h1 << 7) + (h1 << 8) + (h1 << 24))) >>> 0;
+      h2 = (((h2 << 5) + h2) + c) >>> 0;
+    }
+    var tag = ('00000' + h1.toString(36)).slice(-6) + ('00000' + h2.toString(36)).slice(-6);
+    return stem.slice(0, 80).replace(/[\\/\r\n\t]/g, '_') + '__' + tag + ext;
+  }
+
+  /* ---------- เตรียมหน้า ---------- */
+  async function boot() {
+    if (!SYNC_URL) {
+      $('offlineNote').classList.remove('hidden');
+      $('pinWrap').classList.add('hidden');
+      $('btnStart').textContent = 'อ่านใบหน้า (สร้างไฟล์ดัชนี)';
+      $('step2Hint').textContent = 'รูปอยู่ในเครื่องคุณ ไม่ถูกอัปโหลดไปไหน ระบบแค่อ่านใบหน้าแล้วจดเป็นตัวเลข';
+      $('fAlbum').classList.add('hidden');
+      $('fAlbum').previousElementSibling.classList.add('hidden');
+    } else {
+      $('baseWrap').classList.add('hidden');
+      try { if (!$('fPin').value) $('fPin').value = localStorage.getItem(PIN_KEY) || ''; } catch (e) { /* โหมดส่วนตัว */ }
+      // มีรหัสจากตอนเข้าหน้านี้แล้ว ไม่ต้องให้พิมพ์ซ้ำ ซ่อนช่องไปเลย
+      if ($('fPin').value) $('pinWrap').classList.add('hidden');
+      else $('pinWrap').classList.remove('hidden');
+    }
+
+    try {
+      var ad = await AlbumStore.load();
+      albums = ad.albums || [];
+      albums.forEach(function (a) {
+        var o = document.createElement('option');
+        o.value = a.slug;
+        o.textContent = a.name + ' (' + a.photos.length.toLocaleString('th-TH') + ' รูป)';
+        $('fAlbum').appendChild(o);
+      });
+    } catch (e) { /* ยังไม่มีอัลบั้มก็สร้างใหม่ได้ */ }
+  }
+
+  $('fAlbum').addEventListener('change', function () {
+    var slug = $('fAlbum').value;
+    if (!slug) {
+      $('newAlbumFields').classList.remove('hidden');
+      $('albumInfo').classList.add('hidden');
+      return;
+    }
+    var a = null;
+    for (var i = 0; i < albums.length; i++) { if (albums[i].slug === slug) a = albums[i]; }
+    $('newAlbumFields').classList.add('hidden');
+    $('albumInfo').textContent = a
+      ? ('รูปรอบนี้จะเพิ่มเข้า "' + a.name + '" ซึ่งตอนนี้มี ' + a.photos.length.toLocaleString('th-TH') + ' รูป' +
+         (a.credit ? ' · เครดิตภาพ: ' + a.credit : ' · ยังไม่มีเครดิตภาพ ใส่ได้ที่หน้าจัดการอัลบั้ม'))
+      : '';
+    $('albumInfo').classList.remove('hidden');
+  });
+
+  $('fName').addEventListener('blur', function () {
+    if (!$('fBase').value) $('fBase').value = 'photos/' + slugify($('fName').value) + '/';
+  });
+
+  /* ---------- เลือกไฟล์ ---------- */
+  $('btnFiles').addEventListener('click', function () { $('inpFiles').click(); });
+  $('btnFolder').addEventListener('click', function () { $('inpFolder').click(); });
+  $('inpFiles').addEventListener('change', function (e) { takeFiles(e.target.files); });
+  $('inpFolder').addEventListener('change', function (e) { takeFiles(e.target.files); });
+
+  function takeFiles(list) {
+    files = Array.prototype.slice.call(list || []).filter(function (f) {
+      return /^image\//.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
+    });
+    files.sort(function (a, b) { return a.name.localeCompare(b.name, 'th'); });
+
+    var mb = files.reduce(function (s, f) { return s + f.size; }, 0) / 1024 / 1024;
+    $('fileCount').textContent = files.length
+      ? ('เลือกแล้ว ' + files.length.toLocaleString('th-TH') + ' รูป · ' + mb.toFixed(0) + ' MB')
+      : 'ไม่พบไฟล์รูป';
+    $('btnStart').disabled = !files.length || running;
+  }
+
+  $('btnStop').addEventListener('click', function () { stopFlag = true; log('⏹ กำลังหยุด…'); });
+  $('btnStart').addEventListener('click', function () { if (SYNC_URL) uploadRun(); else offlineRun(); });
+
+  /* ---------- ตัวช่วยแปลงรูป ---------- */
+  function canvasToBlob(c, quality) {
+    return new Promise(function (resolve, reject) {
+      c.toBlob(function (b) { b ? resolve(b) : reject(new Error('แปลงรูปไม่สำเร็จ')); }, 'image/jpeg', quality);
+    });
+  }
+  function blobToB64(blob) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result).split(',')[1] || ''); };
+      r.onerror = function () { reject(new Error('อ่านไฟล์ไม่สำเร็จ')); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  /** ยิงไปคลังกลาง ส่งเป็น text/plain เพื่อไม่ให้เบราว์เซอร์ขอ preflight ก่อน */
+  async function post(payload) {
+    var res = await fetch(SYNC_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('คลังกลางตอบ ' + res.status);
+    return res.json();
+  }
+
+  /** รหัสที่ใช้อยู่ใช้กับคลังกลางไม่ได้ เปิดช่องให้พิมพ์รหัสอัปโหลดเองอีกครั้ง */
+  function revealPinField() {
+    var w = $('pinWrap');
+    if (w) w.classList.remove('hidden');
+    var f = $('fPin');
+    if (f) { f.value = ''; f.focus(); }
+  }
+
+  function pinError(out) {
+    if (out && out.error === 'pin') {
+      try { localStorage.removeItem(PIN_KEY); } catch (e) {}
+      revealPinField();
+      return new Error('รหัสอัปโหลดไม่ถูกต้อง');
+    }
+    if (out && out.error === 'too-big') return new Error('ไฟล์ใหญ่เกินไป ลองลดขนาดย่อรูปในตั้งค่าขั้นสูง');
+    if (out && out.error === 'busy') return new Error('มีคนกำลังบันทึกอยู่ รออีกครู่');
+    return new Error((out && out.error) || 'ไม่สำเร็จ');
+  }
+
+  /* ---------- โหมดอัปโหลดจริง ---------- */
+  async function uploadRun() {
+    if (running || !files.length) return;
+
+    var pin = ($('fPin').value || '').trim();
+    if (!pin) { revealPinField(); alert('ใส่รหัสอัปโหลดก่อนนะครับ'); return; }
+
+    // ดึงรายชื่ออัลบั้มใหม่ก่อนทุกครั้ง เผื่อมีคนอัปเพิ่มระหว่างที่เปิดหน้านี้ค้างไว้
+    try {
+      var fresh = await AlbumStore.load();
+      if (fresh && fresh.albums && fresh.albums.length) albums = fresh.albums;
+    } catch (e) { /* ต่อคลังกลางไม่ได้ ใช้ของที่โหลดตอนเปิดหน้า */ }
+
+    var slug = $('fAlbum').value;
+    var album;
+    if (slug) {
+      var found = null;
+      for (var i = 0; i < albums.length; i++) { if (albums[i].slug === slug) found = albums[i]; }
+      album = { slug: slug, name: found ? found.name : slug };
+    } else {
+      var name = ($('fName').value || '').trim();
+      if (!name) { alert('ตั้งชื่ออัลบั้มก่อนนะครับ'); $('fName').focus(); return; }
+      album = {
+        slug: slugify(name), name: name, date: $('fDate').value || '',
+        place: $('fPlace').value || '',
+        // เครดิตภาพ ชื่อสำนักงานหรือผู้ถ่าย ติดไปกับอัลบั้มที่สร้างใหม่
+        credit: ($('fCredit').value || '').trim().slice(0, 120)
+      };
+    }
+
+    // รายชื่อรูปที่อัลบั้มนี้มีอยู่แล้ว อัปรูปเดิมซ้ำจะได้ข้ามไปเลย ไม่เปลืองที่และไม่ซ้ำในอัลบั้ม
+    var have = {};
+    for (var ai = 0; ai < albums.length; ai++) {
+      if (albums[ai].slug === album.slug) {
+        (albums[ai].photos || []).forEach(function (f) { have[f] = true; });
+      }
+    }
+
+    running = true;
+    stopFlag = false;
+    $('btnStart').disabled = true;
+    $('btnStop').classList.remove('hidden');
+    $('doneCard').classList.add('hidden');
+    $('progWrap').classList.remove('hidden');
+    $('log').textContent = '';
+
+    var maxSide = Math.max(600, Math.min(3000, parseInt($('fMaxSide').value, 10) || 1600));
+    var minConf = Math.max(0.1, Math.min(0.9, parseFloat($('fConf').value) || 0.2));
+    var quality = parseFloat($('fQuality').value) || 0.82;
+
+    var photos = [];
+    var faces = [];
+    var failed = 0;
+    var noFace = 0;
+    var dupSkip = 0;
+    var t0 = Date.now();
+
+    try {
+      log('⏳ กำลังเตรียมระบบอ่านใบหน้า…');
+      await FaceCore.loadModels(function (msg) { $('progText').textContent = msg; });
+      log('✓ พร้อมแล้ว เริ่มอัปโหลด ' + files.length + ' รูป');
+
+      for (var k = 0; k < files.length; k++) {
+        if (stopFlag) { log('⏹ หยุดตามคำสั่ง'); break; }
+        var file = files[k];
+        var sendName = stableName(file);
+        if (have[sendName]) {
+          dupSkip++;
+          log('– ' + file.name + ' : รูปนี้อยู่ในอัลบั้มนี้แล้ว ข้ามไม่อัปซ้ำ');
+        } else {
+        have[sendName] = true;
+        try {
+          var canvas = await FaceCore.fileToCanvas(file, maxSide);
+          var found = await FaceCore.describeAll(canvas, minConf);
+
+          var blob = await canvasToBlob(canvas, quality);
+          var b64 = await blobToB64(blob);
+
+          var out = null;
+          for (var attempt = 0; attempt < 3; attempt++) {
+            try {
+              out = await post({ action: 'upload', pin: pin, name: sendName, mime: 'image/jpeg', b64: b64 });
+              if (out && out.ok) break;
+              if (out && out.error === 'pin') throw pinError(out);
+              throw pinError(out);
+            } catch (e1) {
+              if (/รหัสอัปโหลดไม่ถูกต้อง/.test(e1.message)) throw e1;
+              if (attempt === 2) throw e1;
+              await new Promise(function (r) { setTimeout(r, 1200 * (attempt + 1)); });
+            }
+          }
+
+          var pIdx = photos.push({
+            f: out.name || sendName,
+            w: canvas.__srcWidth || canvas.width,
+            h: canvas.__srcHeight || canvas.height,
+            u: out.u,
+            t: out.t
+          }) - 1;
+
+          for (var q = 0; q < found.length; q++) {
+            faces.push({
+              p: pIdx,
+              b: found[q].box.map(function (v) { return FaceCore.round(v, 4); }),
+              q: FaceCore.quantizeDescriptor(found[q].descriptor).q
+            });
+          }
+          if (!found.length) { noFace++; log('– ' + file.name + ' : อัปแล้ว แต่ไม่พบใบหน้า'); }
+        } catch (err) {
+          failed++;
+          log('✗ ' + file.name + ' : ' + (err && err.message ? err.message : err));
+          if (/รหัสอัปโหลดไม่ถูกต้อง/.test(String(err && err.message))) {
+            log('หยุดทั้งหมด เพราะรหัสไม่ถูกต้อง');
+            break;
+          }
+        }
+        }
+
+        var done = k + 1;
+        $('progBar').style.width = Math.round(done / files.length * 100) + '%';
+        $('progText').textContent = done.toLocaleString('th-TH') + ' / ' + files.length.toLocaleString('th-TH') +
+          ' รูป · เจอ ' + faces.length.toLocaleString('th-TH') + ' ใบหน้า';
+        var elapsed = (Date.now() - t0) / 1000;
+        var rate = done / elapsed;
+        $('progEta').textContent = rate ? ('เหลืออีกราว ' + fmtSec((files.length - done) / rate)) : '';
+      }
+
+      if (!photos.length) {
+        if (dupSkip && !failed) {
+          log('✓ รูปทั้ง ' + dupSkip + ' รูปมีอยู่ในอัลบั้มนี้แล้ว ไม่ต้องอัปซ้ำ');
+          $('doneTitle').textContent = '3. มีอยู่แล้วทั้งหมด';
+          $('doneStat').textContent = 'รูปทั้ง ' + dupSkip.toLocaleString('th-TH') +
+            ' รูปเคยอัปเข้าอัลบั้มนี้ไปแล้ว ระบบจึงข้ามให้ ไม่มีรูปซ้ำเพิ่มในอัลบั้ม';
+          $('btnOpenAlbum').href = 'album.html?a=' + encodeURIComponent(album.slug);
+          $('btnOpenAlbum').classList.remove('hidden');
+          $('doneCard').classList.remove('hidden');
+          return;
+        }
+        log('✗ ไม่มีรูปที่อัปสำเร็จเลย');
+        $('doneTitle').textContent = '3. ยังไม่สำเร็จ';
+        $('doneStat').textContent = 'อัปไม่สำเร็จทั้ง ' + files.length + ' รูป ดูสาเหตุในบันทึกด้านบน';
+        $('doneCard').classList.remove('hidden');
+        return;
+      }
+
+      pending = { pin: pin, album: album, photos: photos, faces: faces, noFace: noFace, failed: failed, dupSkip: dupSkip, t0: t0 };
+      await finishAlbum();
+    } catch (err) {
+      log('✗ ผิดพลาด: ' + (err && err.message ? err.message : err));
+    } finally {
+      running = false;
+      $('btnStop').classList.add('hidden');
+      $('btnStart').disabled = !files.length;
+    }
+  }
+
+  /**
+   * ปิดงาน: บอกคลังกลางว่ารูปชุดนี้อยู่อัลบั้มไหน
+   * แยกออกมาเพราะถ้าขั้นนี้พลาด รูปขึ้น Drive ไปแล้ว ต้องกดซ้ำได้โดยไม่อัปใหม่
+   */
+  async function finishAlbum() {
+    if (!pending) return;
+    $('btnRetry').classList.add('hidden');
+    log('⏳ กำลังปิดงานอัลบั้ม…');
+    try {
+      var res = await post({
+        action: 'publish', pin: pending.pin, album: pending.album,
+        photos: pending.photos, faces: pending.faces
+      });
+      if (!res || !res.ok) throw pinError(res);
+
+      try { localStorage.setItem(PIN_KEY, pending.pin); } catch (e) {}
+
+      $('doneTitle').textContent = '3. ขึ้นเว็บแล้ว';
+      $('doneStat').textContent = 'อัปสำเร็จ ' + res.added.toLocaleString('th-TH') + ' รูป · ' +
+        res.faces.toLocaleString('th-TH') + ' ใบหน้า' +
+        ((res.skipped || pending.dupSkip) ? ' · ข้ามรูปซ้ำ ' + ((res.skipped || 0) + (pending.dupSkip || 0)) : '') +
+        (pending.noFace ? ' · ไม่พบใบหน้า ' + pending.noFace + ' รูป' : '') +
+        (pending.failed ? ' · อัปไม่ได้ ' + pending.failed + ' รูป' : '') +
+        ' · ตอนนี้อัลบั้ม "' + res.name + '" มี ' + res.albumTotal.toLocaleString('th-TH') + ' รูป' +
+        ' · ใช้เวลา ' + fmtSec((Date.now() - pending.t0) / 1000);
+
+      $('btnOpenAlbum').href = 'album.html?a=' + encodeURIComponent(res.slug);
+      $('btnOpenAlbum').classList.remove('hidden');
+      $('btnTest').href = 'event.html?e=gallery&a=' + encodeURIComponent(res.slug);
+      $('btnTest').classList.remove('hidden');
+      $('doneCard').classList.remove('hidden');
+      pending = null;
+      log('✓ เสร็จแล้ว คนอื่นรีเฟรชหน้าเว็บก็เห็นเลย');
+    } catch (err) {
+      var msg = err && err.message ? err.message : String(err);
+      log('✗ ปิดงานไม่สำเร็จ: ' + msg);
+      $('doneTitle').textContent = '3. รูปขึ้นแล้ว แต่ยังไม่เข้าอัลบั้ม';
+      $('doneStat').textContent = 'รูป ' + pending.photos.length.toLocaleString('th-TH') +
+        ' รูปขึ้น Google Drive เรียบร้อย แต่ยังบันทึกเข้าอัลบั้มไม่ได้ (' + msg + ') ' +
+        'กดปุ่มนี้ลองอีกครั้งได้เลย ไม่ต้องอัปรูปใหม่';
+      $('btnRetry').classList.remove('hidden');
+      $('doneCard').classList.remove('hidden');
+    }
+  }
+
+  $('btnRetry').addEventListener('click', async function () {
+    if (!pending) return;
+    var pin = ($('fPin').value || '').trim();
+    if (!pin) { revealPinField(); alert('ใส่รหัสอัปโหลดก่อนนะครับ'); return; }
+    pending.pin = pin;
+    $('btnRetry').disabled = true;
+    try { await finishAlbum(); } finally { $('btnRetry').disabled = false; }
+  });
+
+  /* ---------- โหมดไม่มีคลังกลาง: อ่านใบหน้าแล้วดาวน์โหลดไฟล์ดัชนี ---------- */
+  async function offlineRun() {
+    if (running || !files.length) return;
+    running = true;
+    stopFlag = false;
+    $('btnStart').disabled = true;
+    $('btnStop').classList.remove('hidden');
+    $('doneCard').classList.add('hidden');
+    $('progWrap').classList.remove('hidden');
+    $('log').textContent = '';
+
+    var slug = slugify($('fName').value);
+    var maxSide = Math.max(600, Math.min(3000, parseInt($('fMaxSide').value, 10) || 1600));
+    var minConf = Math.max(0.1, Math.min(0.9, parseFloat($('fConf').value) || 0.2));
+    var embedThumb = files.length <= 400;
+
+    var photos = [];
+    var faces = [];
+    var t0 = Date.now();
+    var noFace = 0;
+    var failed = 0;
+
+    try {
+      log('⏳ กำลังโหลดโมเดล…');
+      await FaceCore.loadModels(function (msg) { $('progText').textContent = msg; });
+      log('✓ โหลดโมเดลเรียบร้อย');
+
+      for (var i = 0; i < files.length; i++) {
+        if (stopFlag) { log('⏹ หยุดตามคำสั่ง'); break; }
+        var file = files[i];
+        try {
+          var canvas = await FaceCore.fileToCanvas(file, maxSide);
+          var found = await FaceCore.describeAll(canvas, minConf);
+
+          var photo = {
+            f: file.webkitRelativePath ? file.webkitRelativePath.split('/').pop() : file.name,
+            w: canvas.__srcWidth || canvas.width,
+            h: canvas.__srcHeight || canvas.height
+          };
+          if (embedThumb) photo.t = FaceCore.canvasThumb(canvas, 170, 0.55);
+          var pIdx = photos.push(photo) - 1;
+
+          for (var k = 0; k < found.length; k++) {
+            faces.push({
+              p: pIdx,
+              b: found[k].box.map(function (v) { return FaceCore.round(v, 4); }),
+              s: found[k].score,
+              d: FaceCore.roundDescriptor(found[k].descriptor)
+            });
+          }
+          if (!found.length) { noFace++; log('– ' + photo.f + ' : ไม่พบใบหน้า'); }
+        } catch (err) {
+          failed++;
+          log('✗ ' + file.name + ' : ' + (err && err.message ? err.message : err));
+        }
+
+        var done = i + 1;
+        $('progBar').style.width = Math.round(done / files.length * 100) + '%';
+        $('progText').textContent = done.toLocaleString('th-TH') + ' / ' + files.length.toLocaleString('th-TH') +
+          ' รูป · เจอ ' + faces.length.toLocaleString('th-TH') + ' ใบหน้า';
+        var elapsed = (Date.now() - t0) / 1000;
+        var rate = done / elapsed;
+        $('progEta').textContent = rate ? ('เหลืออีกราว ' + fmtSec((files.length - done) / rate)) : '';
+        if (done % 5 === 0) await new Promise(function (r) { setTimeout(r, 0); });
+      }
+
+      indexData = {
+        version: FaceCore.INDEX_VERSION,
+        event: slug,
+        name: $('fName').value || slug,
+        date: $('fDate').value || '',
+        place: $('fPlace').value || '',
+        credit: ($('fCredit').value || '').trim(),
+        photoBase: $('fBase').value || ('photos/' + slug + '/'),
+        model: 'face-api@1.7.15 ssdMobilenetv1 + faceRecognitionNet (128d)',
+        createdAt: new Date().toISOString(),
+        photos: photos,
+        faces: faces
+      };
+
+      var json = JSON.stringify(indexData);
+      $('doneTitle').textContent = '3. บันทึกไฟล์ดัชนี';
+      $('doneStat').textContent = 'อ่านแล้ว ' + photos.length.toLocaleString('th-TH') + ' รูป · ' +
+        faces.length.toLocaleString('th-TH') + ' ใบหน้า · ไม่พบใบหน้า ' + noFace + ' รูป' +
+        (failed ? ' · อ่านไม่ได้ ' + failed + ' รูป' : '') +
+        ' · ใช้เวลา ' + fmtSec((Date.now() - t0) / 1000) + ' · ขนาดไฟล์ ' + FaceCore.formatBytes(json.length);
+
+      $('savePath').textContent = 'data/' + slug + '/faces_index.json';
+      $('offlineHelp').classList.remove('hidden');
+      $('btnDownload').classList.remove('hidden');
+      $('doneCard').classList.remove('hidden');
+      log('✓ เสร็จแล้ว');
+    } catch (err) {
+      log('✗ ผิดพลาด: ' + (err && err.message ? err.message : err));
+    } finally {
+      running = false;
+      $('btnStop').classList.add('hidden');
+      $('btnStart').disabled = !files.length;
+    }
+  }
+
+  $('btnDownload').addEventListener('click', function () {
+    if (!indexData) return;
+    var blob = new Blob([JSON.stringify(indexData)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'faces_index.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  });
+
+  window.addEventListener('beforeunload', function (e) {
+    if (running) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  boot();
+  window.__admin = { getIndex: function () { return indexData; }, sync: SYNC_URL };
+})();
+</script>
+</body>
+</html>

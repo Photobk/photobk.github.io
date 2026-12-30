@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>ค้นหารูปด้วยใบหน้า — คลังรูปภาพจังหวัดบึงกาฬ</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M17.6 10.4h8.8l2.3 4.3H15.3z' fill='%2348535F'/><rect x='4' y='13.6' width='40' height='27' rx='7' fill='%23333D48'/><rect x='6.6' y='15.8' width='34.8' height='9.6' rx='4.8' fill='%23ffffff' opacity='.16'/><circle cx='24' cy='27.6' r='10.6' fill='%23FF5A1F'/><circle cx='24' cy='27.6' r='7.6' fill='%230F161E'/><circle cx='21' cy='24.4' r='2.2' fill='%23ffffff' opacity='.55'/><circle cx='37.6' cy='19.4' r='2.1' fill='%23FFD9A0'/></svg>">
+<meta name="description" content="ใส่รูปเซลฟี่หนึ่งรูป ระบบจะหารูปที่มีหน้าคุณในอัลบั้มนี้ให้ ประมวลผลในเครื่องคุณเอง" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="ค้นหารูปด้วยใบหน้า — คลังรูปภาพจังหวัดบึงกาฬ" />
+<meta property="og:description" content="ใส่รูปเซลฟี่หนึ่งรูป ระบบจะหารูปที่มีหน้าคุณในอัลบั้มนี้ให้ ประมวลผลในเครื่องคุณเอง" />
+<meta name="twitter:card" content="summary" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: {
+      colors: { brand: '#FF5A1F', ink: '#1B1F23', paper: '#FAF7F2' },
+      fontFamily: { thai: ['"Noto Sans Thai"', 'system-ui', 'sans-serif'] }
+    } }
+  };
+</script>
+<style>
+  body { font-family: 'Noto Sans Thai', system-ui, sans-serif; }
+  .chip { border: 1px solid rgba(27,31,35,.12); }
+  .chip-on { background: #FF5A1F; color: #fff; border-color: #FF5A1F; }
+  .spin { animation: sp 1s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .result-img { aspect-ratio: 4/3; object-fit: cover; }
+  /* รูปในหน้าดูเต็ม ต้องย่อให้พอดีกรอบเสมอ ไม่งั้นรูปแนวตั้งจะล้นกรอบแล้วโดนตัดจนดูเหมือนถูกซูม */
+  #lbStage { min-height: 0; min-width: 0; }
+  #lbImg {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0; margin: auto;
+    width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain;
+  }
+  .result-img.is-loading { background: linear-gradient(100deg, #ece7e0 30%, #f7f4ef 50%, #ece7e0 70%) #ece7e0; background-size: 200% 100%; animation: shim 1.2s linear infinite; }
+  .result-img.is-failed { background: #ece7e0; }
+  @keyframes shim { to { background-position: -200% 0; } }
+</style>
+</head>
+<body class="bg-paper text-ink antialiased">
+
+<header class="sticky top-0 z-20 bg-paper/90 backdrop-blur border-b border-black/5">
+  <div class="max-w-5xl mx-auto px-4 h-14 flex items-center gap-3">
+    <a href="index.html" class="w-9 h-9 -ml-1 rounded-xl grid place-items-center hover:bg-black/5" aria-label="กลับ">←</a>
+    <div class="min-w-0">
+      <p id="evName" class="font-bold leading-tight truncate">กำลังโหลด…</p>
+      <p id="evMeta" class="text-[12px] text-ink/55 truncate"></p>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-4 pb-24">
+
+  <!-- แจ้งเตือนระดับหน้า -->
+  <div id="pageError" class="hidden mt-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 text-[14px]"></div>
+
+  <!-- ขอบเขตการค้นหา: บรรทัดเดียว โผล่เฉพาะตอนค้นอยู่ในอัลบั้มใดอัลบั้มหนึ่ง -->
+  <section id="scopeCard" class="hidden mt-3 flex items-center gap-1.5 flex-wrap text-[12.5px]">
+    <span id="scopeNow" class="text-ink/60"></span>
+    <button id="scopeAll" class="font-semibold text-brand underline underline-offset-2"></button>
+  </section>
+
+  <!-- ขั้นที่ 1: เลือกเซลฟี่ -->
+  <section id="pickCard" class="mt-4 bg-white rounded-2xl border border-black/5 p-5">
+    <div class="flex items-center gap-2 mb-1">
+      <span class="w-6 h-6 rounded-lg bg-brand/10 text-brand grid place-items-center text-[12px] font-bold">1</span>
+      <h2 class="font-bold">ใส่รูปหน้าของคุณ</h2>
+    </div>
+    <p class="text-[13.5px] text-ink/60 mb-4">รูปเดียวพอ ขอให้เห็นหน้าชัด ๆ ไม่ใส่แว่นกันแดด</p>
+
+    <div class="flex gap-2">
+      <button id="btnCamera" class="flex-1 h-12 rounded-xl bg-brand text-white font-semibold text-[14.5px] flex items-center justify-center gap-2">
+        <span>📸</span><span>ถ่ายเซลฟี่</span>
+      </button>
+      <button id="btnGallery" class="flex-1 h-12 rounded-xl bg-white border border-black/15 font-semibold text-[14.5px] flex items-center justify-center gap-2">
+        <span>🖼️</span><span>เลือกจากคลังรูป</span>
+      </button>
+    </div>
+    <input id="fileCamera" type="file" accept="image/*" capture="user" class="hidden" />
+    <input id="fileGallery" type="file" accept="image/*" class="hidden" />
+
+    <div id="sampleWrap" class="hidden mt-3 flex flex-wrap items-center gap-2">
+      <span class="text-[12.5px] text-ink/50">ยังไม่พร้อมถ่าย?</span>
+    </div>
+
+    <div id="selfieWrap" class="hidden mt-4">
+      <div class="flex items-start gap-4">
+        <div class="relative shrink-0">
+          <canvas id="selfieCanvas" class="rounded-xl border border-black/10 bg-black/5" style="width:120px;height:auto;display:block"></canvas>
+        </div>
+        <div class="min-w-0 text-[13.5px]">
+          <p id="selfieInfo" class="text-ink/70"></p>
+          <button id="btnClear" class="mt-2 text-[13px] text-brand font-semibold">เปลี่ยนรูป</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="status" class="hidden mt-4 flex items-center gap-2 text-[13.5px] text-ink/70">
+      <span class="spin inline-block w-4 h-4 border-2 border-brand border-t-transparent rounded-full"></span>
+      <span id="statusText">กำลังเตรียมระบบ…</span>
+    </div>
+  </section>
+
+  <!-- รูปในอัลบั้ม: โชว์เต็มพื้นที่ตั้งแต่เปิดหน้า จะได้ไม่เหลือที่ว่าง
+       พอค้นด้วยใบหน้าแล้วส่วนนี้จะหลบให้ผลลัพธ์ -->
+  <section id="browseCard" class="hidden mt-4">
+    <div class="flex items-end justify-between gap-3 mb-3 px-0.5">
+      <div class="min-w-0">
+        <h2 id="browseTitle" class="font-bold">รูปทั้งหมดในอัลบั้มนี้</h2>
+        <p class="text-[12.5px] text-ink/55 mt-0.5">
+          <span id="browseCount"></span> · กดที่รูปเพื่อดูเต็มและบันทึก หรือใส่รูปหน้าด้านบนให้ระบบคัดเฉพาะรูปที่มีคุณ
+        </p>
+      </div>
+    </div>
+
+    <div id="browseGrid" class="grid gap-2.5 grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"></div>
+
+    <div id="browseMoreWrap" class="hidden mt-4 text-center">
+      <button id="browseMore" class="px-5 py-2.5 rounded-full bg-white border border-black/10 text-[13.5px] font-semibold text-ink/75 hover:border-brand/40"></button>
+    </div>
+  </section>
+
+  <!-- ขั้นที่ 2: ผลลัพธ์ -->
+  <section id="resultCard" class="hidden mt-4">
+    <div class="bg-white rounded-2xl border border-black/5 p-5">
+      <div class="flex items-center gap-2 mb-3">
+        <span class="w-6 h-6 rounded-lg bg-brand/10 text-brand grid place-items-center text-[12px] font-bold">2</span>
+        <h2 class="font-bold">รูปที่เจอ</h2>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 mb-1">
+        <span class="text-[12.5px] text-ink/55 mr-1">ความเข้มงวด</span>
+        <button data-th="0.45" class="chip th-chip px-3 py-1.5 rounded-full text-[12.5px] font-semibold chip-on">เข้มงวด</button>
+        <button data-th="0.55" class="chip th-chip px-3 py-1.5 rounded-full text-[12.5px] font-semibold">ปกติ</button>
+        <button data-th="0.62" class="chip th-chip px-3 py-1.5 rounded-full text-[12.5px] font-semibold">กว้าง</button>
+      </div>
+      <p id="resultSummary" class="text-[13.5px] text-ink/65 mt-2"></p>
+    </div>
+
+    <div id="resultGrid" class="mt-3 grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"></div>
+
+    <div id="resultMoreWrap" class="hidden mt-4 text-center">
+      <button id="resultMore" class="px-5 py-2.5 rounded-full bg-white border border-black/10 text-[13.5px] font-semibold text-ink/75 hover:border-brand/40"></button>
+      <p class="text-[12px] text-ink/45 mt-2">รูปที่ตรงที่สุดจะอยู่บนสุดเสมอ ยิ่งเลื่อนลงไปความแม่นยำยิ่งลดลง</p>
+    </div>
+
+    <div id="resultEmpty" class="hidden mt-3 bg-white border border-dashed border-black/15 rounded-2xl p-8 text-center">
+      <div class="text-3xl mb-2">🔍</div>
+      <p class="font-semibold">ยังไม่เจอรูปที่ตรงกับหน้านี้</p>
+      <p class="text-[13.5px] text-ink/60 mt-1">ลองกด “กว้าง” ดูอีกที หรือเปลี่ยนเป็นรูปที่เห็นหน้าชัดกว่าเดิม</p>
+    </div>
+  </section>
+
+</main>
+
+<!-- ดูรูปเต็ม -->
+<div id="lightbox" class="hidden fixed inset-0 z-40 bg-black/85 backdrop-blur-sm">
+  <div class="absolute inset-0 flex flex-col">
+    <div class="flex items-center justify-between p-3 text-white/90 text-[13px]">
+      <span id="lbTitle" class="truncate pr-3"></span>
+      <button id="lbClose" class="w-9 h-9 rounded-full bg-white/15 grid place-items-center shrink-0" aria-label="ปิด">✕</button>
+    </div>
+    <!-- เวทีรูป ปัดซ้ายขวาได้ touch-action เปิดให้เลื่อนแนวตั้งและซูมสองนิ้วตามปกติ -->
+    <div id="lbStage" class="flex-1 min-h-0 relative grid place-items-center p-3 overflow-hidden select-none" style="touch-action: pan-y pinch-zoom;">
+      <img id="lbImg" alt="" referrerpolicy="no-referrer" class="max-w-full max-h-full rounded-lg" draggable="false" />
+      <button id="lbPrev" class="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 text-white grid place-items-center text-[22px] leading-none" aria-label="รูปก่อนหน้า">‹</button>
+      <button id="lbNext" class="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 text-white grid place-items-center text-[22px] leading-none" aria-label="รูปถัดไป">›</button>
+    </div>
+    <div class="px-3 text-center text-white/50 text-[12px]">ปัดซ้าย–ขวาเพื่อเปลี่ยนรูป</div>
+    <div class="p-3 pb-6 flex gap-2 justify-center">
+      <a id="lbDownload" class="px-5 h-11 rounded-xl bg-brand text-white font-semibold text-[14px] flex items-center" download>บันทึกรูป</a>
+      <a id="lbOpen" target="_blank" rel="noopener" class="px-5 h-11 rounded-xl bg-white/15 text-white font-semibold text-[14px] flex items-center">เปิดรูปต้นฉบับ</a>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+<script src="assets/face-core.js"></script>
+<script src="assets/sync-config.js"></script>
+<script src="assets/album-store.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var qs = new URLSearchParams(location.search);
+  var slug = qs.get('e') || '';
+  var state = {
+    event: null, index: null, descriptor: null, threshold: 0.45, results: [], shown: 0,
+    albumOf: {},            // ชื่อไฟล์ -> ชื่ออัลบั้ม (ไว้โชว์ใต้รูปผลลัพธ์)
+    gone: {},               // ชื่อไฟล์ที่ผู้ดูแลสั่งลบ ไม่โชว์และไม่นับ
+    albums: [],             // รายการอัลบั้มทั้งหมด
+    scope: qs.get('a') || '', // '' = ค้นทั้งคลัง, ไม่งั้นคือ slug ของอัลบั้ม
+    browseList: [], browseShown: 0  // รูปที่โชว์ไว้ก่อนค้นหา
+  };
+  var PAGE_SIZE = 48;
+  var BROWSE_PAGE = 24;
+  var ALBUM_COLORS = ['#E53935','#1E88E5','#43A047','#8E24AA','#FB8C00','#00897B','#D81B60','#3949AB','#7CB342','#F4511E','#00ACC1','#5E35B1'];
+
+  var el = {
+    evName: document.getElementById('evName'),
+    evMeta: document.getElementById('evMeta'),
+    pageError: document.getElementById('pageError'),
+    btnCamera: document.getElementById('btnCamera'),
+    btnGallery: document.getElementById('btnGallery'),
+    fileCamera: document.getElementById('fileCamera'),
+    fileGallery: document.getElementById('fileGallery'),
+    sampleWrap: document.getElementById('sampleWrap'),
+    selfieWrap: document.getElementById('selfieWrap'),
+    selfieCanvas: document.getElementById('selfieCanvas'),
+    selfieInfo: document.getElementById('selfieInfo'),
+    btnClear: document.getElementById('btnClear'),
+    status: document.getElementById('status'),
+    statusText: document.getElementById('statusText'),
+    browseCard: document.getElementById('browseCard'),
+    browseGrid: document.getElementById('browseGrid'),
+    browseMore: document.getElementById('browseMore'),
+    browseMoreWrap: document.getElementById('browseMoreWrap'),
+    resultCard: document.getElementById('resultCard'),
+    resultGrid: document.getElementById('resultGrid'),
+    resultEmpty: document.getElementById('resultEmpty'),
+    resultSummary: document.getElementById('resultSummary'),
+    resultMore: document.getElementById('resultMore'),
+    resultMoreWrap: document.getElementById('resultMoreWrap'),
+    lightbox: document.getElementById('lightbox'),
+    lbImg: document.getElementById('lbImg'),
+    lbTitle: document.getElementById('lbTitle'),
+    lbDownload: document.getElementById('lbDownload'),
+    lbOpen: document.getElementById('lbOpen'),
+    lbClose: document.getElementById('lbClose'),
+    lbStage: document.getElementById('lbStage'),
+    lbPrev: document.getElementById('lbPrev'),
+    lbNext: document.getElementById('lbNext')
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function showStatus(text) {
+    el.statusText.textContent = text;
+    el.status.classList.remove('hidden');
+  }
+  function hideStatus() { el.status.classList.add('hidden'); }
+  function showError(msg) {
+    el.pageError.textContent = msg;
+    el.pageError.classList.remove('hidden');
+  }
+  function thaiDate(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d)) return iso;
+    var m = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+    return d.getDate() + ' ' + m[d.getMonth()] + ' ' + (d.getFullYear() + 543);
+  }
+
+  /* ---------- ขอบเขตการค้นหา (ทั้งคลัง / เฉพาะอัลบั้ม) ---------- */
+  function albumBySlug(s) {
+    for (var i = 0; i < state.albums.length; i++) { if (state.albums[i].slug === s) return state.albums[i]; }
+    return null;
+  }
+
+  /** จำนวนรูปทั้งคลัง หักรูปที่ผู้ดูแลสั่งลบออกแล้ว */
+  function visibleTotal() {
+    if (!state.index) return 0;
+    var n = 0;
+    for (var i = 0; i < state.index.photos.length; i++) {
+      if (!state.gone[state.index.photos[i].f]) n++;
+    }
+    return n;
+  }
+
+  /** จำนวนรูปที่อยู่ในขอบเขตตอนนี้ */
+  function scopeCount() {
+    var a = albumBySlug(state.scope);
+    if (a) return a.photos.length;
+    return visibleTotal();
+  }
+
+  function scopeName() {
+    var a = albumBySlug(state.scope);
+    return a ? a.name : 'ทั้งคลังรูป';
+  }
+
+  /**
+   * บรรทัดบอกขอบเขตการค้นหา
+   * โผล่เฉพาะตอนกำลังค้นอยู่ในอัลบั้มเดียว พร้อมทางออกไปค้นทั้งคลัง
+   * ไม่ไล่ปุ่มอัลบั้มทั้งหมดแล้ว เพราะถ้ามีเป็นร้อยอัลบั้มจะยาวจนอ่านไม่ไหว
+   * และชื่ออัลบั้มอยู่บนหัวข้อหน้านี้อยู่แล้ว จะซ้ำซ้อนโดยใช่เหตุ
+   */
+  function renderScope() {
+    var card = document.getElementById('scopeCard');
+    var a = albumBySlug(state.scope);
+    if (!a) { card.classList.add('hidden'); return; }
+
+    var all = visibleTotal();
+    document.getElementById('scopeNow').innerHTML =
+      'ค้นเฉพาะอัลบั้มนี้ <span class="font-semibold" style="color:' + a.color + '">' +
+      a.photos.length.toLocaleString('th-TH') + ' รูป</span> ·';
+    document.getElementById('scopeAll').textContent =
+      'ค้นทั้งคลัง' + (all ? ' ' + all.toLocaleString('th-TH') + ' รูป' : '') + ' แทน';
+    card.classList.remove('hidden');
+  }
+
+  document.getElementById('scopeAll').addEventListener('click', function () {
+    state.scope = '';
+    var u = new URL(location.href);
+    u.searchParams.delete('a');
+    history.replaceState(null, '', u);
+    renderScope();
+    updateHeader();
+    if (state.descriptor) runSearch(); else renderBrowse();
+  });
+
+  /* ---------- รูปในอัลบั้ม (โชว์ก่อนค้นหา) ----------
+   * หน้านี้เคยว่างเปล่าใต้ปุ่มถ่ายเซลฟี่ ทั้งที่รูปทั้งอัลบั้มมีอยู่แล้ว
+   * จึงเอามาเรียงให้ดูได้เลย กดดูเต็มและบันทึกได้เหมือนผลค้นหา
+   */
+
+  /** รูปที่อยู่ในขอบเขตตอนนี้ เรียงตามลำดับเดิมในดัชนี */
+  function scopePhotos() {
+    if (!state.index) return [];
+    var a = albumBySlug(state.scope);
+    var out = [];
+    for (var i = 0; i < state.index.photos.length; i++) {
+      var p = state.index.photos[i];
+      if (state.gone[p.f]) continue;              // รูปที่ผู้ดูแลสั่งลบ ไม่เอามาโชว์
+      if (!a || a.set[p.f]) out.push(p);
+    }
+    return out;
+  }
+
+  function browseItemHtml(i) {
+    var p = state.browseList[i];
+    return '<button data-i="' + i + '" class="bro-item block w-full bg-white rounded-xl overflow-hidden border border-black/5 hover:border-brand/40">' +
+      '<img data-url="' + esc(FaceCore.photoThumb(state.index, p)) + '" alt="" loading="lazy" referrerpolicy="no-referrer" class="result-img w-full is-loading" />' +
+    '</button>';
+  }
+
+  function renderBrowse() {
+    if (!state.index) return;
+    state.browseList = scopePhotos();
+    state.browseShown = 0;
+    el.browseGrid.innerHTML = '';
+
+    var a = albumBySlug(state.scope);
+    document.getElementById('browseTitle').textContent = a ? 'รูปทั้งหมดในอัลบั้มนี้' : 'รูปทั้งหมดในคลัง';
+    document.getElementById('browseCount').textContent = state.browseList.length.toLocaleString('th-TH') + ' รูป';
+
+    appendBrowse();
+    el.browseCard.classList.remove('hidden');
+  }
+
+  function appendBrowse() {
+    var from = state.browseShown;
+    var to = Math.min(state.browseList.length, from + BROWSE_PAGE);
+    if (to <= from) { updateBrowseMore(); return; }
+
+    var frag = document.createElement('div');
+    var html = '';
+    for (var i = from; i < to; i++) html += browseItemHtml(i);
+    frag.innerHTML = html;
+
+    while (frag.firstChild) {
+      var node = frag.firstChild;
+      el.browseGrid.appendChild(node);
+      if (node.nodeType === 1) {
+        (function (b) {
+          b.addEventListener('click', function () {
+            openLightbox(state.browseList, Number(b.getAttribute('data-i')));
+          });
+          var im = b.querySelector('.result-img');
+          if (im) queueThumb(im, im.getAttribute('data-url'), 0);
+        })(node);
+      }
+    }
+
+    state.browseShown = to;
+    updateBrowseMore();
+  }
+
+  function updateBrowseMore() {
+    var left = state.browseList.length - state.browseShown;
+    if (left <= 0) { el.browseMoreWrap.classList.add('hidden'); return; }
+    el.browseMoreWrap.classList.remove('hidden');
+    el.browseMore.textContent = 'ดูเพิ่มอีก ' + Math.min(left, BROWSE_PAGE) +
+      ' รูป (เหลือ ' + left.toLocaleString('th-TH') + ')';
+  }
+
+  el.browseMore.addEventListener('click', appendBrowse);
+
+  function updateHeader() {
+    var a = albumBySlug(state.scope);
+    var ev = state.event || {};
+    el.evName.textContent = a ? a.name : (ev.name || slug);
+    var bits = a
+      ? [thaiDate(a.date), a.place, a.photos.length.toLocaleString('th-TH') + ' รูปในอัลบั้มนี้',
+         a.credit ? '📷 เครดิต: ' + a.credit : '']
+      : [thaiDate(ev.date), ev.place, state.index
+          ? visibleTotal().toLocaleString('th-TH') + ' รูป · ' + state.index.faces.length.toLocaleString('th-TH') + ' ใบหน้า'
+          : ''];
+    el.evMeta.textContent = bits.filter(Boolean).join(' · ');
+    document.title = (a ? a.name : (ev.name || slug)) + ' — คลังรูปภาพจังหวัดบึงกาฬ';
+  }
+
+  /* ---------- โหลดงาน + ดัชนี ---------- */
+  async function boot() {
+    if (!slug) { showError('ไม่พบรหัสอัลบั้มใน URL'); return; }
+    var events = [];
+    try {
+      var res = await fetch('data/events.json', { cache: 'no-cache' });
+      if (res.ok) {
+        var data = await res.json();
+        events = Array.isArray(data) ? data : ((data && data.events) || []);
+      }
+    } catch (e) { /* ไม่มี events.json ก็ยังเดาเส้นทางดัชนีได้ */ }
+
+    // อัลบั้มย่อย ใช้ทั้งเป็นป้ายใต้รูป และเป็นตัวเลือกค้นเฉพาะอัลบั้ม
+    // มาจากไฟล์บนเว็บ หรือฉบับร่างในเครื่องนี้ ถ้ายังไม่มีก็ค้นทั้งคลังได้ตามปกติ
+    try {
+      var ad = await AlbumStore.load();
+      state.albums = ad.albums;
+      (ad.hidden || []).forEach(function (f) { state.gone[f] = true; });
+      state.albums.forEach(function (a) {
+        a.set = {};
+        a.photos.forEach(function (f) { a.set[f] = true; state.albumOf[f] = a.name; });
+      });
+    } catch (e) { /* ยังไม่ได้แบ่งอัลบั้ม */ }
+    if (state.scope && !albumBySlug(state.scope)) state.scope = '';
+
+    var ev = events.filter(function (x) { return x && x.slug === slug; })[0] || { slug: slug, name: slug };
+    state.event = ev;
+    el.evName.textContent = ev.name || slug;
+    el.evMeta.textContent = [thaiDate(ev.date), ev.place].filter(Boolean).join(' · ');
+    document.title = (ev.name || slug) + ' — คลังรูปภาพจังหวัดบึงกาฬ';
+
+    if (ev.samples && ev.samples.length) {
+      ev.samples.forEach(function (s) {
+        var b = document.createElement('button');
+        b.className = 'px-3 py-1.5 rounded-full text-[12.5px] font-semibold bg-white border border-black/15 hover:border-brand/50';
+        b.textContent = s.label || 'ลองรูปตัวอย่าง';
+        b.addEventListener('click', function () { onSampleUrl(s.url); });
+        el.sampleWrap.appendChild(b);
+      });
+      el.sampleWrap.classList.remove('hidden');
+    }
+
+    var indexFile = ev.indexFile || ('data/' + slug + '/faces_index.json');
+    try {
+      state.index = await FaceCore.loadIndex(indexFile);
+      updateHeader();
+      renderScope();
+      renderBrowse();
+    } catch (err) {
+      showError('อัลบั้มนี้ยังไม่มีดัชนีใบหน้า (' + (err.message || err) + ')');
+      el.btnCamera.disabled = true;
+      el.btnGallery.disabled = true;
+      el.btnCamera.classList.add('opacity-40');
+      el.btnGallery.classList.add('opacity-40');
+    }
+  }
+
+  /* ---------- เลือกเซลฟี่ ---------- */
+  el.btnCamera.addEventListener('click', function () { el.fileCamera.click(); });
+  el.btnGallery.addEventListener('click', function () { el.fileGallery.click(); });
+  el.fileCamera.addEventListener('change', function (e) { onSelfie(e.target.files && e.target.files[0]); });
+  el.fileGallery.addEventListener('change', function (e) { onSelfie(e.target.files && e.target.files[0]); });
+  el.btnClear.addEventListener('click', function () {
+    state.descriptor = null;
+    el.selfieWrap.classList.add('hidden');
+    el.resultCard.classList.add('hidden');
+    if (state.index) el.browseCard.classList.remove('hidden');   // กลับไปโชว์รูปทั้งอัลบั้มเหมือนตอนเปิดหน้า
+    el.fileCamera.value = '';
+    el.fileGallery.value = '';
+  });
+
+  function onSelfie(file) {
+    if (!file) return;
+    processImage(function () { return FaceCore.fileToCanvas(file, 900); });
+  }
+
+  function onSampleUrl(url) {
+    processImage(async function () {
+      var img = await FaceCore.urlToImage(url, false);
+      return FaceCore.toCanvas(img, 900);
+    });
+  }
+
+  async function processImage(getCanvas) {
+    el.pageError.classList.add('hidden');
+    el.resultCard.classList.add('hidden');
+    state.descriptor = null;
+
+    try {
+      showStatus('กำลังเตรียมระบบ…');
+      await FaceCore.loadModels(function (msg) { showStatus(msg); });
+
+      showStatus('กำลังอ่านใบหน้าในรูปของคุณ…');
+      var canvas = await getCanvas();
+      var face = await FaceCore.describeMainFace(canvas);
+
+      drawSelfie(canvas, face);
+      el.selfieWrap.classList.remove('hidden');
+
+      if (!face) {
+        hideStatus();
+        el.selfieInfo.innerHTML = '<span class="text-red-600 font-semibold">ไม่เจอใบหน้าในรูปนี้</span><br />ลองรูปที่หน้าตรงและสว่างกว่าเดิม';
+        return;
+      }
+
+      state.descriptor = face.descriptor;
+      el.selfieInfo.innerHTML = 'เจอใบหน้าแล้ว (ความชัด ' + Math.round(face.score * 100) + '%)<br />' +
+        '<span class="text-ink/50">กำลังเทียบกับอัลบั้ม…</span>';
+      hideStatus();
+      runSearch();
+    } catch (err) {
+      hideStatus();
+      showError('อ่านรูปไม่สำเร็จ: ' + (err && err.message ? err.message : err));
+    }
+  }
+
+  function drawSelfie(canvas, face) {
+    var c = el.selfieCanvas;
+    var maxSide = 240;
+    var scale = Math.min(1, maxSide / Math.max(canvas.width, canvas.height));
+    c.width = Math.round(canvas.width * scale);
+    c.height = Math.round(canvas.height * scale);
+    var ctx = c.getContext('2d');
+    ctx.drawImage(canvas, 0, 0, c.width, c.height);
+    if (face) {
+      ctx.strokeStyle = '#FF5A1F';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(face.box[0] * c.width, face.box[1] * c.height, face.box[2] * c.width, face.box[3] * c.height);
+    }
+  }
+
+  /* ---------- ค้นหา ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll('.th-chip'), function (btn) {
+    btn.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.th-chip'), function (b) { b.classList.remove('chip-on'); });
+      btn.classList.add('chip-on');
+      state.threshold = parseFloat(btn.getAttribute('data-th'));
+      if (state.descriptor) runSearch();
+    });
+  });
+
+  el.resultMore.addEventListener('click', appendMoreResults);
+
+  function runSearch() {
+    if (!state.descriptor || !state.index) return;
+    var t0 = performance.now();
+    var results = FaceCore.searchIndex(state.index, state.descriptor, state.threshold);
+    // รูปที่ผู้ดูแลสั่งลบ ต้องไม่โผล่ในผลค้นหา
+    results = results.filter(function (r) { return r.photo && !state.gone[r.photo.f]; });
+    // ถ้าเลือกค้นเฉพาะอัลบั้ม ให้คัดเฉพาะรูปในอัลบั้มนั้น
+    var ab = albumBySlug(state.scope);
+    if (ab) {
+      results = results.filter(function (r) { return r.photo && ab.set[r.photo.f]; });
+    }
+    state.results = results;
+    renderResults(results, performance.now() - t0);
+    el.browseCard.classList.add('hidden');   // มีผลค้นหาแล้ว ไม่ต้องโชว์รูปทั้งอัลบั้มซ้อนอีก
+    el.resultCard.classList.remove('hidden');
+    el.selfieInfo.innerHTML = el.selfieInfo.innerHTML.replace('กำลังเทียบกับอัลบั้ม…', 'เทียบกับอัลบั้มเรียบร้อย');
+  }
+
+  function toneClass(tone) {
+    return tone === 'strong' ? 'bg-green-600'
+      : tone === 'good' ? 'bg-brand'
+      : tone === 'maybe' ? 'bg-amber-500'
+      : 'bg-ink/50';
+  }
+
+  function resultItemHtml(r, i) {
+    var thumb = FaceCore.photoThumb(state.index, r.photo);
+    return '<button data-i="' + i + '" class="res-item text-left bg-white rounded-2xl overflow-hidden border border-black/5 hover:border-brand/40">' +
+      '<div class="relative bg-black/5">' +
+        '<img data-url="' + esc(thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" class="result-img w-full is-loading" />' +
+        '<span class="absolute top-2 left-2 ' + toneClass(r.label.tone) + ' text-white text-[11px] font-semibold px-2 py-0.5 rounded-full">' +
+          esc(r.label.text) + ' ' + r.percent + '%</span>' +
+      '</div>' +
+      '<div class="px-3 py-2 text-[12px] truncate">' +
+        (state.albumOf[r.photo.f]
+          ? '<span class="text-ink/75 font-semibold">' + esc(state.albumOf[r.photo.f]) + '</span>'
+          : '<span class="text-ink/60">' + esc(r.photo.f || ('รูปที่ ' + (r.photoIndex + 1))) + '</span>') +
+      '</div>' +
+    '</button>';
+  }
+
+  function renderResults(results, ms) {
+    el.resultGrid.innerHTML = '';
+    el.resultMoreWrap.classList.add('hidden');
+    if (!results.length) {
+      el.resultEmpty.classList.remove('hidden');
+      el.resultSummary.textContent = 'ค้นจาก ' + scopeCount().toLocaleString('th-TH') +
+        ' รูปใน ' + scopeName() + ' ใช้เวลา ' + Math.max(1, Math.round(ms)) + ' มิลลิวินาที';
+      return;
+    }
+    el.resultEmpty.classList.add('hidden');
+
+    state.shown = Math.min(results.length, PAGE_SIZE);
+    var summary = 'เจอ ' + results.length.toLocaleString('th-TH') + ' รูป จาก ' +
+      scopeCount().toLocaleString('th-TH') + ' รูปใน ' + scopeName() +
+      ' (ใช้เวลา ' + Math.max(1, Math.round(ms)) + ' มิลลิวินาที)';
+    if (results.length > state.shown) {
+      summary += ' — แสดง ' + state.shown + ' รูปที่ตรงที่สุดก่อน';
+    }
+    el.resultSummary.textContent = summary;
+
+    el.resultGrid.innerHTML = results.slice(0, state.shown).map(function (r, i) {
+      return resultItemHtml(r, i);
+    }).join('');
+
+    Array.prototype.forEach.call(el.resultGrid.querySelectorAll('.res-item'), function (b) {
+      b.addEventListener('click', function () { openLightbox(state.results, Number(b.getAttribute('data-i'))); });
+    });
+
+    thumbQueue.length = 0;
+    Array.prototype.forEach.call(el.resultGrid.querySelectorAll('.result-img'), function (im) {
+      queueThumb(im, im.getAttribute('data-url'), 0);
+    });
+
+    updateMoreButton();
+  }
+
+  /** ปุ่ม "ดูเพิ่ม" สำหรับผลที่เหลือ (เรียงจากตรงที่สุดไปน้อยที่สุดอยู่แล้ว) */
+  function updateMoreButton() {
+    var left = state.results.length - state.shown;
+    if (left <= 0) {
+      el.resultMoreWrap.classList.add('hidden');
+      return;
+    }
+    el.resultMoreWrap.classList.remove('hidden');
+    el.resultMore.textContent = 'ดูเพิ่มอีก ' + Math.min(left, PAGE_SIZE) +
+      ' รูป (เหลือ ' + left.toLocaleString('th-TH') + ')';
+  }
+
+  function appendMoreResults() {
+    var from = state.shown;
+    var to = Math.min(state.results.length, from + PAGE_SIZE);
+    if (to <= from) return;
+
+    var frag = document.createElement('div');
+    frag.innerHTML = state.results.slice(from, to).map(function (r, k) {
+      return resultItemHtml(r, from + k);
+    }).join('');
+
+    while (frag.firstChild) {
+      var node = frag.firstChild;
+      el.resultGrid.appendChild(node);
+      if (node.nodeType === 1) {
+        (function (b) {
+          b.addEventListener('click', function () { openLightbox(state.results, Number(b.getAttribute('data-i'))); });
+          var im = b.querySelector('.result-img');
+          if (im) queueThumb(im, im.getAttribute('data-url'), 0);
+        })(node);
+      }
+    }
+
+    state.shown = to;
+    updateMoreButton();
+  }
+
+  /* ---------- ทยอยโหลดรูปย่อ ----------
+   * คลังรูปอยู่บน Google Drive ซึ่งจะตอบ 429 ถ้าขอรูปพร้อมกันทีละหลายใบ
+   * จึงโหลดทีละ 3 ใบ เว้นจังหวะเล็กน้อย และลองซ้ำให้อัตโนมัติถ้าพลาด
+   */
+  var thumbQueue = [];
+  var thumbActive = 0;
+  var THUMB_CONCURRENCY = 3;
+
+  function queueThumb(img, url, attempt) {
+    if (!url) return;
+    thumbQueue.push({ img: img, url: url, attempt: attempt || 0 });
+    pumpThumbs();
+  }
+
+  function pumpThumbs() {
+    while (thumbActive < THUMB_CONCURRENCY && thumbQueue.length) {
+      thumbActive++;
+      (function (job) {
+        var im = job.img;
+        im.onload = function () {
+          thumbActive--;
+          im.classList.remove('is-loading');
+          setTimeout(pumpThumbs, 70);
+        };
+        im.onerror = function () {
+          thumbActive--;
+          if (job.attempt < 2) {
+            setTimeout(function () { queueThumb(im, job.url, job.attempt + 1); }, 1500 * (job.attempt + 1));
+          } else {
+            im.classList.remove('is-loading');
+            im.classList.add('is-failed');
+          }
+          setTimeout(pumpThumbs, 70);
+        };
+        im.src = job.url;
+      })(thumbQueue.shift());
+    }
+  }
+
+  /* ---------- ดูรูปเต็ม ---------- */
+  var lbList = [];        // ชุดรูปที่กำลังเปิดดู (ผลค้นหา หรือ รูปทั้งคลัง)
+  var lbIndex = -1;       // รูปที่กำลังเปิดอยู่ ใช้ตอนปัดซ้ายขวา
+
+  /** รับได้ทั้งผลค้นหา {photo,label,percent} และรูปเปล่าจากแถบรวม */
+  function lbItem(x) {
+    if (!x) return null;
+    return x.photo ? x : { photo: x };
+  }
+
+  /** วาดรูปที่ตำแหน่ง lbIndex ลงในหน้าดูรูปเต็ม */
+  function renderLightbox() {
+    var r = lbItem(lbList[lbIndex]);
+    if (!r || !r.photo) return;
+    var url = FaceCore.photoUrl(state.index, r.photo);
+    el.lbImg.style.transition = '';
+    el.lbImg.style.transform = '';
+    el.lbImg.style.opacity = '';
+    el.lbImg.src = url || FaceCore.photoThumb(state.index, r.photo);
+    el.lbTitle.textContent = [
+      state.albumOf[r.photo.f],
+      r.photo.f || '',
+      r.label ? (r.label.text + ' ' + r.percent + '%') : '',   // รูปที่เปิดจากแถบรวมไม่มีคะแนนความตรง
+      (lbIndex + 1) + '/' + lbList.length
+    ].filter(Boolean).join(' · ');
+    el.lbDownload.href = url;
+    el.lbDownload.setAttribute('download', r.photo.f || 'photo.jpg');
+    el.lbOpen.href = url;
+    if (!url) {
+      el.lbDownload.classList.add('hidden');
+      el.lbOpen.classList.add('hidden');
+    } else {
+      el.lbDownload.classList.remove('hidden');
+      el.lbOpen.classList.remove('hidden');
+    }
+    el.lbPrev.style.visibility = lbIndex > 0 ? '' : 'hidden';
+    el.lbNext.style.visibility = lbIndex < lbList.length - 1 ? '' : 'hidden';
+    preloadLb(lbIndex + 1);
+    preloadLb(lbIndex - 1);
+  }
+
+  /** โหลดรูปข้างเคียงไว้ล่วงหน้า ปัดแล้วจะได้ขึ้นทันที */
+  function preloadLb(i) {
+    var r = lbItem(lbList[i]);
+    if (!r || !r.photo) return;
+    var u = FaceCore.photoUrl(state.index, r.photo) || FaceCore.photoThumb(state.index, r.photo);
+    if (!u) return;
+    var im = new Image();
+    im.referrerPolicy = 'no-referrer';
+    im.src = u;
+  }
+
+  function openLightbox(list, i) {
+    // รองรับการเรียกแบบเดิมที่ส่งรูปเดียวเข้ามา
+    if (!Array.isArray(list)) { list = [list]; i = 0; }
+    if (!lbItem(list[i])) return;
+    lbList = list;
+    lbIndex = i;
+    renderLightbox();
+    el.lightbox.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+
+  /** เลื่อนไปรูปถัดไป (+1) หรือรูปก่อนหน้า (-1) สุดทางแล้วหยุด ไม่วนกลับ */
+  function lbGo(step) {
+    var next = lbIndex + step;
+    if (next < 0 || next >= lbList.length) return false;
+    lbIndex = next;
+    renderLightbox();
+    return true;
+  }
+
+  function closeLightbox() {
+    el.lightbox.classList.add('hidden');
+    el.lbImg.src = '';
+    document.body.style.overflow = '';
+  }
+  el.lbClose.addEventListener('click', closeLightbox);
+  el.lightbox.addEventListener('click', function (e) { if (e.target === el.lightbox) closeLightbox(); });
+  el.lbPrev.addEventListener('click', function (e) { e.stopPropagation(); lbGo(-1); });
+  el.lbNext.addEventListener('click', function (e) { e.stopPropagation(); lbGo(1); });
+  document.addEventListener('keydown', function (e) {
+    if (el.lightbox.classList.contains('hidden')) return;
+    if (e.key === 'Escape') closeLightbox();
+    if (e.key === 'ArrowLeft') lbGo(-1);
+    if (e.key === 'ArrowRight') lbGo(1);
+  });
+
+  /* ---------- ปัดซ้ายขวาเปลี่ยนรูป ---------- */
+  (function swipe() {
+    var x0 = 0, y0 = 0, dx = 0, dy = 0, on = false;
+
+    el.lbStage.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { on = false; return; }   // สองนิ้วคือซูม ไม่ใช่ปัด
+      on = true; dx = 0; dy = 0;
+      x0 = e.touches[0].clientX;
+      y0 = e.touches[0].clientY;
+      el.lbImg.style.transition = 'none';
+    }, { passive: true });
+
+    el.lbStage.addEventListener('touchmove', function (e) {
+      if (!on || e.touches.length !== 1) return;
+      dx = e.touches[0].clientX - x0;
+      dy = e.touches[0].clientY - y0;
+      if (Math.abs(dx) <= Math.abs(dy)) return;             // ปัดขึ้นลง ปล่อยให้หน้าทำงานปกติ
+      // สุดทางแล้วให้ลากได้นิดเดียว เป็นสัญญาณว่าไม่มีรูปต่อ
+      var end = (dx < 0 && lbIndex >= lbList.length - 1) || (dx > 0 && lbIndex <= 0);
+      var move = end ? dx * 0.25 : dx;
+      el.lbImg.style.transform = 'translateX(' + move + 'px)';
+      el.lbImg.style.opacity = String(Math.max(0.4, 1 - Math.abs(move) / 520));
+    }, { passive: true });
+
+    function release() {
+      if (!on) return;
+      on = false;
+      el.lbImg.style.transition = 'transform .18s ease, opacity .18s ease';
+      el.lbImg.style.transform = '';
+      el.lbImg.style.opacity = '';
+      var w = el.lbStage.clientWidth || 320;
+      var far = Math.abs(dx) > Math.max(45, w * 0.12);
+      if (far && Math.abs(dx) > Math.abs(dy)) lbGo(dx < 0 ? 1 : -1);
+    }
+    el.lbStage.addEventListener('touchend', release);
+    el.lbStage.addEventListener('touchcancel', release);
+  })();
+
+  boot();
+  window.__app = state;
+})();
+</script>
+</body>
+</html>

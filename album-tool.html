@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>จัดการอัลบั้ม — คลังรูปภาพจังหวัดบึงกาฬ</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M17.6 10.4h8.8l2.3 4.3H15.3z' fill='%2348535F'/><rect x='4' y='13.6' width='40' height='27' rx='7' fill='%23333D48'/><rect x='6.6' y='15.8' width='34.8' height='9.6' rx='4.8' fill='%23ffffff' opacity='.16'/><circle cx='24' cy='27.6' r='10.6' fill='%23FF5A1F'/><circle cx='24' cy='27.6' r='7.6' fill='%230F161E'/><circle cx='21' cy='24.4' r='2.2' fill='%23ffffff' opacity='.55'/><circle cx='37.6' cy='19.4' r='2.1' fill='%23FFD9A0'/></svg>">
+<meta name="robots" content="noindex" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { theme: { extend: { colors: { brand: '#FF5A1F', ink: '#1B1F23', paper: '#FAF7F2' } } } };
+</script>
+<style>
+  body { font-family: 'Noto Sans Thai', system-ui, sans-serif; }
+  .tile { position: relative; aspect-ratio: 1/1; background: rgba(27,31,35,.06); border-radius: 10px; overflow: hidden; cursor: pointer; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile.sel { outline: 3px solid #FF5A1F; outline-offset: -3px; }
+  .tile.sel::after { content: '✓'; position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 999px; background: #FF5A1F; color: #fff; font-size: 12px; display: grid; place-items: center; }
+  .tag { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; line-height: 1.3; padding: 3px 4px; color: #fff; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .num { position: absolute; top: 3px; left: 4px; font-size: 9.5px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+  .btn { height: 38px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600; border: 1px solid rgba(27,31,35,.15); background: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn:hover { border-color: rgba(255,90,31,.5); }
+  .btn:disabled { opacity: .5; }
+  .btn-main { background: #FF5A1F; color: #fff; border-color: #FF5A1F; }
+  .btn-main:hover { border-color: #FF5A1F; }
+  .btn-icon { width: 38px; padding: 0; }
+  .btn-del { color: #DC2626; border-color: rgba(220,38,38,.35); }
+  .btn-del:hover { background: #DC2626; color: #fff; border-color: #DC2626; }
+  .inp { height: 38px; border-radius: 10px; border: 1px solid rgba(27,31,35,.15); padding: 0 10px; font-size: 13.5px; background: #fff; }
+  .chip { height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid rgba(27,31,35,.12); background: #fff; display: inline-flex; align-items: center; gap: 5px; }
+  .chip-on { background: #1B1F23; color: #fff; border-color: #1B1F23; }
+  /* แถวอัลบั้ม: แตะที่ชื่อเพื่อเลือก ปุ่มด้านขวาเป็นการกระทำของแถวนั้น */
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 0; background: #fff; }
+  .row.on { background: rgba(255,90,31,.06); }
+  .row-pick { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; padding: 0 0 0 10px; cursor: pointer; }
+  .bar { width: 5px; align-self: stretch; min-height: 34px; border-radius: 999px; flex: none; }
+  .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ico { width: 34px; height: 34px; border-radius: 9px; border: 1px solid rgba(27,31,35,.14); background: #fff; display: inline-grid; place-items: center; color: #1B1F23; flex: none; }
+  .ico:hover { border-color: rgba(255,90,31,.5); color: #FF5A1F; }
+  .ico.danger:hover { border-color: rgba(220,38,38,.5); color: #DC2626; }
+  .ico svg { width: 16px; height: 16px; }
+  .btn svg { width: 16px; height: 16px; }
+  /* ช่องรหัส: จัดระยะตัวเลขให้อ่านง่าย แต่คำว่า "ใส่รหัส" ต้องไม่ถูกดึงจนสระลอย */
+  .pinbox { letter-spacing: .3em; text-indent: .3em; }
+  .pinbox::placeholder { letter-spacing: normal; text-indent: 0; }
+  summary { list-style: none; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+</style>
+</head>
+<body class="bg-paper text-ink antialiased">
+
+<!-- ด่านรหัส: หน้านี้จัดการอัลบั้มของทั้งคลัง คนทั่วไปไม่ควรเข้ามาแก้ -->
+<div id="gate" class="fixed inset-0 z-50 bg-paper grid place-items-center px-4">
+  <div class="w-full max-w-[340px] text-center">
+    <div class="w-14 h-14 mx-auto rounded-2xl bg-brand/10 text-brand grid place-items-center text-2xl">🔒</div>
+    <h1 class="font-bold text-[19px] mt-3">จัดการอัลบั้ม</h1>
+    <p class="text-[13px] text-ink/60 mt-1">หน้านี้ใช้จัดอัลบั้มของทั้งคลัง สำหรับผู้ดูแลเท่านั้น</p>
+    <input id="gatePin" type="password" inputmode="numeric" autocomplete="off" placeholder="ใส่รหัส"
+      class="pinbox mt-4 w-full h-12 rounded-xl border border-black/15 px-4 text-center text-[16px] bg-white" />
+    <p id="gateErr" class="hidden text-[12.5px] text-red-600 mt-2">รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง</p>
+    <button id="gateGo" class="mt-3 w-full h-12 rounded-xl bg-brand text-white font-semibold">เข้าใช้งาน</button>
+    <a href="index.html" class="block mt-3 text-[13px] text-ink/55 hover:text-brand">← กลับหน้าคลังรูป</a>
+  </div>
+</div>
+
+<header class="sticky top-0 z-30 bg-paper/95 backdrop-blur border-b border-black/5">
+  <div class="max-w-7xl mx-auto px-3 py-2 flex items-center gap-2">
+    <a href="index.html" class="w-9 h-9 -ml-1 rounded-xl grid place-items-center hover:bg-black/5 flex-none" aria-label="กลับหน้าคลังรูป">←</a>
+    <div class="min-w-0">
+      <p class="font-bold leading-tight text-[15px]">จัดการอัลบั้ม</p>
+      <p id="stat" class="text-[11.5px] text-ink/55 leading-tight truncate"></p>
+    </div>
+    <div class="ml-auto flex items-center gap-1.5 flex-none">
+      <button id="btnDownload" class="btn btn-icon" title="ดาวน์โหลดไฟล์สำรอง" aria-label="ดาวน์โหลดไฟล์สำรอง">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+      </button>
+      <button id="btnSave" class="btn btn-main">บันทึก</button>
+    </div>
+  </div>
+
+  <!-- แถบการกระทำ โผล่เมื่อเลือกรูปไว้ -->
+  <div id="selbar" class="hidden border-t border-black/5 bg-brand/5">
+    <div class="max-w-7xl mx-auto px-3 py-2 flex items-center gap-2 flex-wrap">
+      <span id="selCount" class="text-[13px] font-semibold"></span>
+      <button id="btnAssign" class="btn btn-main">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span id="assignLabel">เพิ่มเข้าอัลบั้ม</span>
+      </button>
+      <button id="btnUnassign" class="btn">เอาออกจากอัลบั้ม</button>
+      <button id="btnDelete" class="btn btn-del">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+        ลบรูป
+      </button>
+      <button id="btnNone" class="btn ml-auto">ยกเลิกการเลือก</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-3 py-4">
+
+  <section>
+    <div class="flex items-center gap-2 mb-2">
+      <h2 class="font-bold text-[15px]">อัลบั้ม <span id="albCount" class="text-ink/45"></span></h2>
+      <button id="btnAdd" class="btn btn-main ml-auto">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        เพิ่มอัลบั้ม
+      </button>
+    </div>
+    <div id="albList" class="rounded-2xl border border-black/10 overflow-hidden divide-y divide-black/5 bg-white"></div>
+    <p class="text-[12px] text-ink/50 mt-2">ปุ่ม <span class="font-semibold">รูปตา</span> ดูรูปในอัลบั้มนั้น · ปุ่ม <span class="font-semibold">แก้ไข</span> เปลี่ยนชื่อและใส่เครดิตภาพ · ปุ่ม <span class="font-semibold">ลบ</span> ลบเฉพาะป้ายอัลบั้ม รูปไม่หาย</p>
+
+    <!-- รูปที่ยังไม่ได้เข้าอัลบั้ม ปกติไม่มีแล้ว จึงซ่อนไว้จนกว่าจะมีจริง -->
+    <div class="mt-3 flex items-center gap-2 flex-wrap">
+      <button id="lnkNone" class="chip hidden"></button>
+    </div>
+  </section>
+
+  <section id="photoSec" class="mt-6 hidden">
+    <div class="flex items-center gap-2 mb-2 flex-wrap">
+      <h2 id="photoTitle" class="font-bold text-[15px]">รูปภาพ</h2>
+      <div id="filters" class="flex items-center gap-1.5 flex-wrap"></div>
+      <button id="btnClosePhotos" class="btn ml-auto">ปิดรายการรูป</button>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap mb-2">
+      <button id="btnAll" class="btn">เลือกทั้งหมดที่เห็น</button>
+      <details class="relative">
+        <summary class="btn">เลือกช่วงลำดับ</summary>
+        <div class="mt-2 flex items-center gap-2">
+          <input id="rFrom" class="inp w-[84px]" placeholder="จาก" inputmode="numeric" />
+          <input id="rTo" class="inp w-[84px]" placeholder="ถึง" inputmode="numeric" />
+          <button id="btnRange" class="btn">เลือกช่วง</button>
+        </div>
+      </details>
+    </div>
+
+    <p id="hint" class="text-[12.5px] text-ink/55 mb-3">
+      กดรูปเพื่อเลือก · กดค้าง Shift แล้วกดอีกรูปเพื่อเลือกทั้งช่วง
+    </p>
+    <div id="grid" class="grid gap-1.5" style="grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));"></div>
+    <p id="empty" class="hidden text-center text-ink/50 py-10 text-[13.5px]">ไม่มีรูปในมุมมองนี้</p>
+  </section>
+</main>
+
+<!-- กล่องเพิ่ม/เปลี่ยนชื่ออัลบั้ม -->
+<div id="dlg" class="hidden fixed inset-0 z-40 bg-black/40 grid place-items-center px-4">
+  <div class="w-full max-w-[380px] bg-white rounded-2xl p-4 shadow-xl">
+    <h3 id="dlgTitle" class="font-bold text-[16px]">เพิ่มอัลบั้ม</h3>
+    <label class="block text-[12px] font-semibold text-ink/70 mt-3 mb-1" for="dlgName">ชื่ออัลบั้ม</label>
+    <input id="dlgName" class="w-full h-11 rounded-xl border border-black/15 px-3 text-[14px]" placeholder="ชื่ออัลบั้ม" />
+    <label class="block text-[12px] font-semibold text-ink/70 mt-3 mb-1" for="dlgCredit">เครดิตภาพ (ไม่ใส่ก็ได้)</label>
+    <input id="dlgCredit" class="w-full h-11 rounded-xl border border-black/15 px-3 text-[14px]" placeholder="เช่น สนง.พมจ.บึงกาฬ" />
+    <p class="text-[11.5px] text-ink/50 mt-1">ชื่อสำนักงานหรือผู้ถ่ายภาพ จะไปโชว์ที่การ์ดอัลบั้มหน้าแรกและหน้าอัลบั้ม</p>
+    <div class="mt-4 flex gap-2 justify-end">
+      <button id="dlgCancel" class="btn">ยกเลิก</button>
+      <button id="dlgOk" class="btn btn-main">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/sync-config.js"></script>
+<div id="toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-ink text-white text-[13px] px-4 py-2.5 rounded-xl shadow-lg max-w-[92vw] text-center"></div>
+
+<script>
+(function () {
+  var INDEX_FILE = 'data/gallery/faces_index.json';
+  var ALBUMS_FILE = 'data/albums.json';
+  var LS_KEY = 'runphoto.albums.v1';
+  var PIN_KEY = 'runphoto.albums.pin';
+  var UNLOCK_KEY = 'runphoto.albums.unlock';
+  // เก็บเฉพาะลายนิ้วมือของรหัส ไม่เก็บตัวเลขจริงไว้ในไฟล์เว็บ
+  var GATE_SALT = 'runphoto-album-tool:';
+  var GATE_HASH = 'e561740fc67d5b4e311b2c8be355533528b2b025c246e6bb7e2d5b4f8a0bd0d8';
+  // รหัสผู้ดูแล ทำได้ทุกอย่าง เข้าหน้านี้ได้เหมือนกัน และเปิดอ่านข้อเสนอแนะได้ด้วย
+  var ADMIN_HASH = 'a22afe41026664fae93f44e9edeccd88a87c837ddee34f5653044680c9e92b4a';
+  var ROLE_KEY = 'runphoto.role';
+  var IS_LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  // คลังอัลบั้มกลาง ตั้งค่าใน assets/sync-config.js ถ้าว่างไว้ก็ทำงานแบบเดิมทุกอย่าง
+  var SYNC_URL = (typeof window.RUNPHOTO_SYNC_URL === 'string' && /^https:\/\//.test(window.RUNPHOTO_SYNC_URL))
+    ? window.RUNPHOTO_SYNC_URL : '';
+  var COLORS = ['#E53935','#1E88E5','#43A047','#8E24AA','#FB8C00','#00897B','#D81B60','#3949AB','#7CB342','#F4511E','#00ACC1','#5E35B1'];
+
+  var ICON = {
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 12S5.5 5.5 12 5.5 22.4 12 22.4 12 18.5 18.5 12 18.5 1.6 12 1.6 12Z"/><circle cx="12" cy="12" r="3"/></svg>'
+  };
+
+  var photos = [];          // [{f,w,h,u,t}]
+  var byName = {};          // f -> {f,w,h,u,t}
+  var hiddenList = [];      // ชื่อไฟล์ที่สั่งลบแล้ว ทุกหน้าจะไม่เอามาโชว์
+  var fromExtra = {};       // f -> true เฉพาะรูปที่อัปเข้ามาทีหลัง (ลบออกจากคลังกลางได้จริง)
+  var albums = [];          // [{slug,name,date,place,cover,photos:[f]}]
+  var ofPhoto = {};         // f -> slug
+  var selected = {};        // f -> true
+  var activeSlug = null;
+  var filter = 'off';       // off (ไม่โชว์รูปเลย) | all | none | <slug>
+  var lastClicked = -1;
+  var view = [];            // visible photo indexes
+  var io = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.classList.add('hidden'); }, 2600);
+  }
+
+  function slugify(name) {
+    var base = String(name).trim().toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    if (!base) base = 'album';
+    var slug = base, i = 2;
+    while (albums.some(function (a) { return a.slug === slug; })) { slug = base + '-' + (i++); }
+    return slug;
+  }
+
+  function albumBySlug(slug) {
+    for (var i = 0; i < albums.length; i++) { if (albums[i].slug === slug) return albums[i]; }
+    return null;
+  }
+
+  function colorOf(slug) {
+    var i = albums.findIndex(function (a) { return a.slug === slug; });
+    return COLORS[(i < 0 ? 0 : i) % COLORS.length];
+  }
+
+  function rebuildMap() {
+    ofPhoto = {};
+    albums.forEach(function (a) {
+      a.photos.forEach(function (f) { ofPhoto[f] = a.slug; });
+    });
+    persist();
+  }
+
+  /** เก็บงานที่ทำค้างไว้ในเบราว์เซอร์ ปิดแท็บหรือรีเฟรชแล้วไม่หาย */
+  function persist() {
+    try { localStorage.setItem(LS_KEY, payload()); } catch (e) { /* เต็มหรือถูกปิด ก็ข้ามไป */ }
+  }
+
+  /* ---------- หน้าตา ---------- */
+
+  function renderAlbums() {
+    var box = $('albList');
+    if (!albums.length) {
+      box.innerHTML = '<p class="text-center text-ink/50 py-8 text-[13.5px]">ยังไม่มีอัลบั้ม กดปุ่ม “เพิ่มอัลบั้ม” เพื่อเริ่ม</p>';
+    } else {
+      box.innerHTML = albums.map(function (a) {
+        var on = a.slug === activeSlug;
+        return '<div class="row' + (on ? ' on' : '') + '" data-slug="' + esc(a.slug) + '">' +
+          '<button class="row-pick" data-act="pick">' +
+            '<span class="bar" style="background:' + colorOf(a.slug) + '"></span>' +
+            '<span class="min-w-0">' +
+              '<span class="block text-[13.5px] font-semibold leading-snug clamp2">' + esc(a.name) + '</span>' +
+              '<span class="block text-[11.5px] text-ink/50 mt-0.5">' + a.photos.length + ' รูป' +
+                (a.credit ? ' · เครดิต: ' + esc(a.credit) : '') +
+                (on ? ' · <span class="text-brand font-semibold">กำลังทำ</span>' : '') + '</span>' +
+            '</span>' +
+          '</button>' +
+          '<button class="ico" data-act="view" title="ดูเฉพาะอัลบั้มนี้" aria-label="ดูเฉพาะอัลบั้มนี้">' + ICON.eye + '</button>' +
+          '<button class="ico" data-act="edit" title="แก้ไขชื่อ/เครดิต" aria-label="แก้ไขชื่อและเครดิต">' + ICON.edit + '</button>' +
+          '<button class="ico danger" data-act="del" title="ลบอัลบั้ม" aria-label="ลบอัลบั้ม">' + ICON.del + '</button>' +
+          '</div>';
+      }).join('');
+    }
+    $('albCount').textContent = albums.length ? '(' + albums.length + ')' : '';
+    renderStatus();
+  }
+
+  function renderStatus() {
+    var assigned = Object.keys(ofPhoto).length;
+    $('stat').textContent = photos.length.toLocaleString('th-TH') + ' รูป · จัดแล้ว ' +
+      assigned.toLocaleString('th-TH') + ' · เหลือ ' + (photos.length - assigned).toLocaleString('th-TH');
+
+    var n = Object.keys(selected).length;
+    $('selbar').classList.toggle('hidden', n === 0);
+    $('selCount').textContent = 'เลือกไว้ ' + n.toLocaleString('th-TH') + ' รูป';
+    var a = albumBySlug(activeSlug);
+    $('assignLabel').textContent = a ? 'เพิ่มเข้า “' + (a.name.length > 18 ? a.name.slice(0, 18) + '…' : a.name) + '”' : 'เพิ่มเข้าอัลบั้ม';
+
+    // รูปที่ยังไม่เข้าอัลบั้ม ซ่อนปุ่มไว้ถ้าไม่เหลือแล้ว
+    var left = photos.length - assigned;
+    var lnk = $('lnkNone');
+    lnk.classList.toggle('hidden', left <= 0);
+    lnk.classList.toggle('chip-on', filter === 'none');
+    lnk.textContent = 'รูปที่ยังไม่เข้าอัลบั้ม (' + left.toLocaleString('th-TH') + ')';
+
+    var chips = [];
+    var fa = albumBySlug(filter);
+    if (fa) {
+      chips.push('<span class="chip chip-on" style="background:' + colorOf(fa.slug) +
+        ';border-color:' + colorOf(fa.slug) + '">' + esc(fa.name.length > 22 ? fa.name.slice(0, 22) + '…' : fa.name) +
+        ' (' + fa.photos.length + ')</span>');
+      // เผื่ออยากหยิบรูปที่ยังไม่เข้าอัลบั้มมาใส่เพิ่ม
+      if (left > 0) chips.push('<button class="chip" data-fil="none">ยังไม่เข้าอัลบั้ม (' + left + ')</button>');
+    } else if (filter === 'none') {
+      chips.push('<span class="chip chip-on">ยังไม่เข้าอัลบั้ม (' + left + ')</span>');
+      if (a) chips.push('<button class="chip" data-fil="' + esc(a.slug) + '">ดูรูปใน “' +
+        esc(a.name.length > 18 ? a.name.slice(0, 18) + '…' : a.name) + '”</button>');
+    }
+    $('filters').innerHTML = chips.join('');
+    Array.prototype.forEach.call($('filters').querySelectorAll('[data-fil]'), function (b) {
+      b.addEventListener('click', function () { filter = b.getAttribute('data-fil'); renderGrid(); renderStatus(); });
+    });
+  }
+
+  /** ปุ่มในแถวอัลบั้ม ทำงานทีเดียวจากตัวรายการ จะได้ไม่ต้องผูกทีละปุ่ม */
+  $('albList').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    var row = btn.closest('[data-slug]');
+    if (!row) return;
+    var a = albumBySlug(row.getAttribute('data-slug'));
+    if (!a) return;
+    var act = btn.getAttribute('data-act');
+
+    if (act === 'pick') { activeSlug = a.slug; renderAlbums(); return; }
+    // ดูอัลบั้มไหน ก็ถือว่ากำลังทำอัลบั้มนั้น จะได้ไม่เผลอใส่รูปผิดอัลบั้ม
+    if (act === 'view') {
+      activeSlug = a.slug;
+      filter = (filter === a.slug ? 'off' : a.slug);
+      renderAlbums();
+      renderGrid();
+      if (filter !== 'off') {
+        setTimeout(function () { $('photoSec').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 40);
+      }
+      return;
+    }
+    if (act === 'edit') { openDialog('rename', a); return; }
+    if (act === 'del') { removeAlbum(a); return; }
+  });
+
+  function tileHtml(pi) {
+    var p = photos[pi];
+    var slug = ofPhoto[p.f];
+    var a = slug ? albumBySlug(slug) : null;
+    return '<div class="tile' + (selected[p.f] ? ' sel' : '') + '" data-pi="' + pi + '" title="' + esc(p.f) + '">' +
+      '<img data-src="' + esc(p.t || p.u) + '" alt="" referrerpolicy="no-referrer" />' +
+      '<span class="num">' + (pi + 1) + '</span>' +
+      (a ? '<span class="tag" style="background:' + colorOf(slug) + 'dd">' + esc(a.name) + '</span>' : '') +
+      '</div>';
+  }
+
+  function renderGrid() {
+    // ปกติหน้านี้โชว์แค่รายการอัลบั้ม จะเห็นรูปก็ต่อเมื่อกดเปิดดูอัลบั้มใดอัลบั้มหนึ่ง
+    if (filter === 'off') {
+      view = [];
+      $('grid').innerHTML = '';
+      $('photoSec').classList.add('hidden');
+      return;
+    }
+    $('photoSec').classList.remove('hidden');
+
+    view = [];
+    for (var i = 0; i < photos.length; i++) {
+      var slug = ofPhoto[photos[i].f];
+      if (filter === 'all' || (filter === 'none' && !slug) || slug === filter) view.push(i);
+    }
+    var fa = albumBySlug(filter);
+    $('photoTitle').textContent = fa ? 'รูปในอัลบั้มนี้' : (filter === 'none' ? 'รูปที่ยังไม่เข้าอัลบั้ม' : 'รูปทั้งหมด');
+    $('grid').innerHTML = view.map(tileHtml).join('');
+    $('empty').classList.toggle('hidden', view.length > 0);
+    lastClicked = -1;
+    lazyLoad();
+  }
+
+  function lazyLoad() {
+    if (io) io.disconnect();
+    io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        var img = en.target;
+        io.unobserve(img);
+        if (!img.src) img.src = img.getAttribute('data-src');
+      });
+    }, { rootMargin: '400px' });
+    Array.prototype.forEach.call($('grid').querySelectorAll('img'), function (img) { io.observe(img); });
+  }
+
+  function refreshTile(pi) {
+    var node = $('grid').querySelector('.tile[data-pi="' + pi + '"]');
+    if (!node) return;
+    var p = photos[pi];
+    node.classList.toggle('sel', !!selected[p.f]);
+    var slug = ofPhoto[p.f];
+    var a = slug ? albumBySlug(slug) : null;
+    var tag = node.querySelector('.tag');
+    if (a) {
+      if (!tag) { tag = document.createElement('span'); tag.className = 'tag'; node.appendChild(tag); }
+      tag.style.background = colorOf(slug) + 'dd';
+      tag.textContent = a.name;
+    } else if (tag) { tag.remove(); }
+  }
+
+  /* ---------- การเลือกรูป ---------- */
+
+  $('grid').addEventListener('click', function (e) {
+    var node = e.target.closest('.tile');
+    if (!node) return;
+    var pi = +node.getAttribute('data-pi');
+    var vpos = view.indexOf(pi);
+
+    if (e.shiftKey && lastClicked >= 0) {
+      var a = Math.min(lastClicked, vpos), b = Math.max(lastClicked, vpos);
+      for (var i = a; i <= b; i++) { selected[photos[view[i]].f] = true; refreshTile(view[i]); }
+    } else {
+      var f = photos[pi].f;
+      if (selected[f]) delete selected[f]; else selected[f] = true;
+      refreshTile(pi);
+    }
+    lastClicked = vpos;
+    renderStatus();
+  });
+
+  $('btnClosePhotos').addEventListener('click', function () {
+    filter = 'off';
+    selected = {};
+    renderGrid();
+    renderStatus();
+  });
+
+  $('lnkNone').addEventListener('click', function () {
+    filter = (filter === 'none' ? 'off' : 'none');
+    renderGrid();
+    renderStatus();
+    if (filter !== 'off') {
+      setTimeout(function () { $('photoSec').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 40);
+    }
+  });
+
+  $('btnAll').addEventListener('click', function () {
+    view.forEach(function (pi) { selected[photos[pi].f] = true; refreshTile(pi); });
+    renderStatus();
+  });
+
+  $('btnNone').addEventListener('click', function () {
+    selected = {};
+    view.forEach(refreshTile);
+    renderStatus();
+  });
+
+  $('btnRange').addEventListener('click', function () {
+    var a = parseInt($('rFrom').value, 10), b = parseInt($('rTo').value, 10);
+    if (!a || !b) { toast('กรอกเลขลำดับให้ครบทั้งสองช่อง'); return; }
+    var lo = Math.min(a, b), hi = Math.max(a, b), n = 0;
+    for (var pi = lo - 1; pi <= hi - 1; pi++) {
+      if (pi >= 0 && pi < photos.length) { selected[photos[pi].f] = true; refreshTile(pi); n++; }
+    }
+    renderStatus();
+    toast('เลือกเพิ่ม ' + n + ' รูป (ลำดับ ' + lo + '-' + hi + ')');
+  });
+
+  /* ---------- เพิ่ม / เปลี่ยนชื่อ / ลบ อัลบั้ม ---------- */
+
+  var dlgMode = 'add', dlgTarget = null;
+
+  function openDialog(mode, album) {
+    dlgMode = mode;
+    dlgTarget = album || null;
+    $('dlgTitle').textContent = mode === 'add' ? 'เพิ่มอัลบั้ม' : 'แก้ไขอัลบั้ม';
+    $('dlgName').value = mode === 'add' ? '' : (album ? album.name : '');
+    $('dlgCredit').value = mode === 'add' ? '' : ((album && album.credit) || '');
+    $('dlg').classList.remove('hidden');
+    setTimeout(function () { $('dlgName').focus(); $('dlgName').select(); }, 60);
+  }
+
+  function closeDialog() { $('dlg').classList.add('hidden'); dlgTarget = null; }
+
+  async function submitDialog() {
+    var name = $('dlgName').value.trim();
+    var credit = $('dlgCredit').value.trim().slice(0, 120);
+    if (!name) { toast('พิมพ์ชื่ออัลบั้มก่อน'); return; }
+
+    if (dlgMode === 'add') {
+      var a = { slug: slugify(name), name: name, date: '', place: '', credit: credit, cover: '', covers: [], photos: [] };
+      albums.push(a);
+      activeSlug = a.slug;
+      closeDialog();
+      persist();
+      renderAlbums();
+      toast('เพิ่มอัลบั้ม “' + name + '” แล้ว · อย่าลืมกดบันทึก');
+      if (SYNC_URL) await saveCloud();
+      return;
+    }
+
+    var t = dlgTarget;
+    if (!t) { closeDialog(); return; }
+    var was = t.name;
+    t.name = name;
+    t.credit = credit;
+    closeDialog();
+    persist();
+    renderAlbums();
+    renderGrid();
+    toast(was === name ? 'แก้ไขอัลบั้ม “' + name + '” แล้ว' : 'เปลี่ยนชื่อเป็น “' + name + '” แล้ว');
+    // บันทึกขึ้นคลังกลางให้เลย จะได้ไม่ต้องกดบันทึกเองแล้วลืม
+    if (SYNC_URL) await saveCloud();
+  }
+
+  $('btnAdd').addEventListener('click', function () { openDialog('add', null); });
+  $('dlgOk').addEventListener('click', submitDialog);
+  $('dlgCancel').addEventListener('click', closeDialog);
+  $('dlg').addEventListener('click', function (e) { if (e.target === $('dlg')) closeDialog(); });
+  ['dlgName', 'dlgCredit'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') submitDialog();
+      if (e.key === 'Escape') closeDialog();
+    });
+  });
+
+  async function removeAlbum(a) {
+    if (albums.length < 2) { toast('ต้องเหลืออย่างน้อย 1 อัลบั้ม ลบอันสุดท้ายไม่ได้'); return; }
+    if (!confirm('ลบอัลบั้ม “' + a.name + '” ?\n\nรูป ' + a.photos.length + ' รูปไม่ได้ถูกลบ แค่กลับไปอยู่กลุ่ม “ยังไม่จัด” และยังค้นหาด้วยใบหน้าได้เหมือนเดิม')) return;
+    var gone = a.name;
+    albums = albums.filter(function (x) { return x.slug !== a.slug; });
+    if (activeSlug === a.slug) activeSlug = albums.length ? albums[0].slug : null;
+    if (filter === a.slug) filter = 'off';
+    rebuildMap();
+    renderAlbums();
+    renderGrid();
+    toast('ลบอัลบั้ม “' + gone + '” แล้ว');
+    if (SYNC_URL) await saveCloud();
+  }
+
+  /* ---------- ใส่รูปเข้า/ออกอัลบั้ม ---------- */
+
+  $('btnAssign').addEventListener('click', function () {
+    var a = albumBySlug(activeSlug);
+    if (!a) { toast('แตะชื่ออัลบั้มที่ต้องการก่อน'); return; }
+    var keys = Object.keys(selected);
+    if (!keys.length) { toast('ยังไม่ได้เลือกรูป'); return; }
+    // เอารูปออกจากอัลบั้มเดิมก่อน หนึ่งรูปอยู่ได้อัลบั้มเดียว
+    albums.forEach(function (x) {
+      if (x.slug === a.slug) return;
+      x.photos = x.photos.filter(function (f) { return !selected[f]; });
+    });
+    keys.forEach(function (f) { if (a.photos.indexOf(f) < 0) a.photos.push(f); });
+    var order = {};
+    photos.forEach(function (p, i) { order[p.f] = i; });
+    a.photos.sort(function (x, y) { return order[x] - order[y]; });
+    if (!a.cover) {
+      var first = photos[order[a.photos[0]]];
+      a.cover = first ? (first.t || first.u) : '';
+    }
+    selected = {};
+    rebuildMap();
+    renderAlbums();
+    renderGrid();
+    toast('ใส่ ' + keys.length + ' รูปลง “' + a.name + '” แล้ว · อย่าลืมกดบันทึก');
+  });
+
+  $('btnUnassign').addEventListener('click', function () {
+    var keys = Object.keys(selected);
+    if (!keys.length) { toast('ยังไม่ได้เลือกรูป'); return; }
+    albums.forEach(function (x) { x.photos = x.photos.filter(function (f) { return !selected[f]; }); });
+    selected = {};
+    rebuildMap();
+    renderAlbums();
+    renderGrid();
+    toast('เอา ' + keys.length + ' รูปออกจากอัลบั้มแล้ว · อย่าลืมกดบันทึก');
+  });
+
+  /* ---------- ลบรูปออกจากคลัง ---------- */
+
+  /** เอาชื่อรูปออกจากทุกอัลบั้ม ออกจากรายการรูป และจดไว้ในบัญชีรูปที่ลบ */
+  function dropPhotos(names) {
+    var kill = {};
+    names.forEach(function (f) { kill[f] = true; });
+
+    albums.forEach(function (x) { x.photos = x.photos.filter(function (f) { return !kill[f]; }); });
+    photos = photos.filter(function (p) { return !kill[p.f]; });
+    names.forEach(function (f) {
+      delete byName[f];
+      delete selected[f];
+      if (hiddenList.indexOf(f) < 0) hiddenList.push(f);
+    });
+    // รูปปกอัลบั้มที่ชี้ไปยังรูปที่ลบไปแล้ว ต้องให้คำนวณใหม่จากรูปที่เหลือ
+    albums.forEach(function (x) {
+      if (x.cover && !x.photos.length) x.cover = '';
+    });
+  }
+
+  /** รูปที่อัปเข้ามาทีหลัง ลบออกจากคลังกลางได้จริง (ไฟล์ในไดรฟ์ยังอยู่) */
+  async function pruneCloud(names) {
+    var pin = '';
+    try { pin = localStorage.getItem(PIN_KEY) || ''; } catch (e) { pin = ''; }
+    if (!SYNC_URL || !pin || !names.length) return;
+    try {
+      await fetch(SYNC_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'prune', pin: pin, names: names })
+      });
+    } catch (err) { /* คลังกลางยังไม่รองรับ ก็ยังซ่อนรูปได้จากบัญชีรูปที่ลบ */ }
+  }
+
+  $('btnDelete').addEventListener('click', async function () {
+    var keys = Object.keys(selected);
+    if (!keys.length) { toast('ยังไม่ได้เลือกรูป'); return; }
+    if (photos.length - keys.length < 1) { toast('ลบรูปทั้งคลังไม่ได้ ต้องเหลืออย่างน้อย 1 รูป'); return; }
+    if (!confirm('ลบ ' + keys.length + ' รูปออกจากคลัง ?\n\nรูปจะหายจากหน้าแรก หน้าอัลบั้ม และผลการค้นหาด้วยใบหน้าทุกที่\nไฟล์ต้นฉบับใน Google Drive ยังอยู่ ถ้าอยากคืนพื้นที่ต้องไปลบในไดรฟ์เอง')) return;
+
+    var extra = keys.filter(function (f) { return fromExtra[f]; });
+    dropPhotos(keys);
+    selected = {};
+    rebuildMap();
+    renderAlbums();
+    renderGrid();
+    toast('ลบ ' + keys.length + ' รูปแล้ว กำลังบันทึก...');
+    if (SYNC_URL) {
+      await saveCloud();
+      if (extra.length) await pruneCloud(extra);
+    }
+  });
+
+  /* ---------- บันทึก ---------- */
+
+  /** รูปรีวิวสูงสุด 4 รูปแรกของอัลบั้ม เอาไว้โชว์ที่หน้าแรก */
+  function coversOf(a) {
+    var out = [];
+    for (var i = 0; i < a.photos.length && out.length < 4; i++) {
+      var p = byName[a.photos[i]];
+      if (p) out.push(p.t || p.u);
+    }
+    // หารูปในดัชนีไม่เจอ (เช่นรูปที่เพิ่งอัปเข้ามา) ให้ใช้รูปรีวิวเดิมที่คลังกลางเก็บไว้
+    if (!out.length && a.covers && a.covers.length) return a.covers.slice(0, 4);
+    if (!out.length && a.cover) out.push(a.cover);
+    return out;
+  }
+
+  function payload() {
+    return JSON.stringify({
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      // บอกหน้าเว็บว่าชุดนี้ครบทั้งคลังแล้ว ไม่ต้องไปรวมกับ data/albums.json อีก
+      complete: true,
+      indexFile: INDEX_FILE,
+      // บัญชีรูปที่ผู้ดูแลสั่งลบ ทุกหน้าจะไม่เอามาโชว์และไม่เอามานับ
+      hidden: hiddenList,
+      albums: albums.map(function (a) {
+        var covers = coversOf(a);
+        return {
+          slug: a.slug, name: a.name, date: a.date || '', place: a.place || '',
+          // เครดิตภาพ ชื่อสำนักงานหรือผู้ถ่าย โชว์ที่หน้าแรกและหน้าอัลบั้ม
+          credit: a.credit || '',
+          color: colorOf(a.slug), cover: covers[0] || a.cover || '', covers: covers, photos: a.photos
+        };
+      })
+    }, null, 1);
+  }
+
+  function download() {
+    if (!albums.length) { toast('ยังไม่มีอัลบั้มให้บันทึก'); return; }
+    var blob = new Blob([payload()], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'albums.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    toast('ดาวน์โหลด albums.json แล้ว เก็บไว้เป็นไฟล์สำรองได้');
+  }
+
+  /** บันทึกขึ้นคลังกลาง ทุกเครื่องเห็นทันทีหลังรีเฟรช */
+  async function saveCloud() {
+    var pin = '';
+    try { pin = localStorage.getItem(PIN_KEY) || ''; } catch (e) { pin = ''; }
+    if (!pin) {
+      pin = (prompt('ใส่รหัสผู้ดูแล (รหัสที่ตั้งไว้ในสคริปต์ตอนติดตั้ง)') || '').trim();
+      if (!pin) { toast('ยกเลิกการบันทึก'); return; }
+    }
+
+    var btn = $('btnSave');
+    var label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'กำลังบันทึก...';
+
+    try {
+      // ส่งเป็น text/plain เพื่อไม่ให้เบราว์เซอร์ยิง preflight ซึ่ง Apps Script ไม่รองรับ
+      var res = await fetch(SYNC_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ pin: pin, data: JSON.parse(payload()) })
+      });
+      var out = await res.json();
+      if (!out.ok) {
+        if (out.error === 'pin') { try { localStorage.removeItem(PIN_KEY); } catch (e) {} throw new Error('รหัสผู้ดูแลไม่ถูกต้อง'); }
+        if (out.error === 'busy') throw new Error('มีคนกำลังบันทึกอยู่ รออีกครู่แล้วกดใหม่');
+        if (out.error === 'empty') throw new Error('คลังกลางไม่รับรายการว่าง ต้องเหลืออย่างน้อย 1 อัลบั้ม');
+        throw new Error(out.error || 'บันทึกไม่สำเร็จ');
+      }
+      try { localStorage.setItem(PIN_KEY, pin); } catch (e) {}
+      toast('บันทึกขึ้นคลังกลางแล้ว ' + out.albums + ' อัลบั้ม ทุกเครื่องรีเฟรชแล้วเห็นเลย');
+    } catch (err) {
+      toast('บันทึกไม่สำเร็จ: ' + (err && err.message ? err.message : err) + ' · กดปุ่มดาวน์โหลดเก็บไว้ก่อนได้');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+
+  $('btnSave').addEventListener('click', async function () {
+    if (!albums.length) { toast('ยังไม่มีอัลบั้มให้บันทึก'); return; }
+    if (SYNC_URL) { return saveCloud(); }
+    if (!IS_LOCAL) { download(); return; }
+    var body = payload();
+    try {
+      var res = await fetch('/__save/' + ALBUMS_FILE, { method: 'POST', body: body });
+      var txt = await res.text();
+      if (!res.ok) throw new Error(txt || res.status);
+      toast('บันทึกแล้ว: ' + ALBUMS_FILE + ' (' + Math.round(body.length / 1024) + ' KB)');
+    } catch (err) {
+      toast('บันทึกลงเครื่องไม่ได้ กดปุ่มดาวน์โหลดแทน');
+    }
+  });
+
+  $('btnDownload').addEventListener('click', download);
+
+  window.addEventListener('beforeunload', function (e) {
+    if (albums.length) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  /* ---------- เริ่มทำงาน ---------- */
+
+  function normalize(list) {
+    return (list || []).map(function (a) {
+      return { slug: a.slug, name: a.name, date: a.date || '', place: a.place || '', credit: a.credit || '',
+        cover: a.cover || '', covers: a.covers || [], photos: a.photos || [] };
+      // สีไม่ต้องเก็บ คำนวณใหม่จากลำดับอัลบั้มตอนบันทึกทุกครั้ง
+    });
+  }
+
+  /** รวมบัญชีรูปที่ลบจากแหล่งต่าง ๆ เข้าด้วยกัน ลบแล้วต้องไม่กลับมา */
+  function mergeHidden(list) {
+    (list || []).forEach(function (f) {
+      if (typeof f === 'string' && f && hiddenList.indexOf(f) < 0) hiddenList.push(f);
+    });
+  }
+
+  /** ตัดรูปที่ลบไปแล้วออกจากรายการรูปและทุกอัลบั้ม เรียกหลังโหลดข้อมูลครบ */
+  function applyHidden() {
+    if (!hiddenList.length) return;
+    var kill = {};
+    hiddenList.forEach(function (f) { kill[f] = true; });
+    photos = photos.filter(function (p) { return !kill[p.f]; });
+    Object.keys(byName).forEach(function (f) { if (kill[f]) delete byName[f]; });
+    albums.forEach(function (a) { a.photos = a.photos.filter(function (f) { return !kill[f]; }); });
+  }
+
+  async function boot() {
+    if (SYNC_URL) {
+      $('btnSave').textContent = 'บันทึก';
+      $('hint').innerHTML = 'กดรูปเพื่อเลือก · กดค้าง Shift แล้วกดอีกรูปเพื่อเลือกทั้งช่วง · เลือกแล้วแถบด้านบนจะโผล่ให้กด “เพิ่มเข้าอัลบั้ม” หรือ “เอาออกจากอัลบั้ม”' +
+        '<br />แก้รูปเสร็จแล้วกด “บันทึก” ครั้งเดียว ทุกเครื่องรีเฟรชแล้วเห็นเหมือนกัน · เพิ่ม เปลี่ยนชื่อ ลบอัลบั้ม และลบรูป ระบบบันทึกให้ทันทีอยู่แล้ว' +
+        '<br /><span class="text-red-600 font-semibold">ปุ่ม “ลบรูป”</span> เอารูปออกจากคลังถาวร หายจากหน้าแรก หน้าอัลบั้ม และผลค้นหาด้วยใบหน้า (ไฟล์ในไดรฟ์ยังอยู่)';
+    } else if (!IS_LOCAL) {
+      $('btnSave').textContent = 'ดาวน์โหลด';
+      $('btnDownload').classList.add('hidden');
+      $('hint').innerHTML = 'กดรูปเพื่อเลือก · กดค้าง Shift แล้วกดอีกรูปเพื่อเลือกทั้งช่วง' +
+        '<br />งานที่ทำค้างไว้ถูกเก็บในเบราว์เซอร์นี้เองอัตโนมัติ ปิดแล้วเปิดใหม่ก็ยังอยู่';
+    }
+
+    try {
+      var res = await fetch(INDEX_FILE, { cache: 'no-cache' });
+      var idx = await res.json();
+      photos = idx.photos || [];
+      byName = {};
+      photos.forEach(function (p) { byName[p.f] = p; });
+    } catch (err) {
+      $('hint').textContent = 'อ่านไฟล์ดัชนีไม่ได้: ' + INDEX_FILE;
+      return;
+    }
+
+    // รูปที่อัปเข้ามาทีหลังผ่านหน้า "อัปโหลดรูป" เก็บแยกไว้ในคลังกลาง ต้องดึงมารวมด้วยถึงจะจัดอัลบั้มได้
+    if (SYNC_URL) {
+      try {
+        var rx = await fetch(SYNC_URL + (SYNC_URL.indexOf('?') < 0 ? '?' : '&') + 'what=extra&t=' + Date.now(), { cache: 'no-cache' });
+        if (rx.ok) {
+          var ex = await rx.json();
+          (ex.photos || []).forEach(function (p) {
+            if (p && p.f && !byName[p.f]) { photos.push(p); byName[p.f] = p; fromExtra[p.f] = true; }
+          });
+        }
+      } catch (err) { /* ไม่มีรูปอัปเพิ่ม หรือต่อคลังกลางไม่ได้ ก็ทำงานต่อได้ */ }
+    }
+
+    // ของที่คนอื่นบันทึกไว้ เอาจากคลังกลางก่อน ถ้าต่อไม่ได้ค่อยใช้ไฟล์บนเว็บ
+    var fromFile = null, fileAt = '';
+    if (SYNC_URL) {
+      try {
+        var r1 = await fetch(SYNC_URL + (SYNC_URL.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now(), { cache: 'no-cache' });
+        if (r1.ok) {
+          var d1 = await r1.json();
+          if (d1 && d1.albums && d1.albums.length) { fromFile = normalize(d1.albums); fileAt = d1.updatedAt || ''; mergeHidden(d1.hidden); }
+        }
+      } catch (err) { /* ต่อคลังกลางไม่ได้ ใช้ไฟล์บนเว็บแทน */ }
+    }
+    if (!fromFile) {
+      try {
+        var r2 = await fetch(ALBUMS_FILE, { cache: 'no-cache' });
+        if (r2.ok) {
+          var data = await r2.json();
+          fromFile = normalize(data.albums);
+          fileAt = data.updatedAt || '';
+          mergeHidden(data.hidden);
+        }
+      } catch (err) { /* ยังไม่มีไฟล์อัลบั้ม ถือว่าเริ่มใหม่ */ }
+    }
+
+    var fromLS = null, lsAt = '';
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        var d2 = JSON.parse(raw);
+        if (d2 && d2.albums && d2.albums.length) { fromLS = normalize(d2.albums); lsAt = d2.updatedAt || ''; mergeHidden(d2.hidden); }
+      }
+    } catch (err) { /* ข้อมูลเก่าเสีย ก็ข้ามไป */ }
+
+    if (fromLS && (!fromFile || lsAt > fileAt)) {
+      albums = fromLS;
+      // อัลบั้มที่เพิ่งอัปขึ้นคลังกลางจากเครื่องอื่น ต้องไม่หายไปเพราะงานค้างในเครื่องนี้
+      if (fromFile) {
+        var seen = {};
+        albums.forEach(function (a) { seen[a.slug] = true; });
+        fromFile.forEach(function (a) { if (!seen[a.slug]) albums.push(a); });
+      }
+      setTimeout(function () { toast('กู้งานที่ทำค้างไว้ในเบราว์เซอร์นี้กลับมาแล้ว'); }, 700);
+    } else if (fromFile) {
+      albums = fromFile;
+    }
+    if (albums.length) activeSlug = albums[0].slug;
+
+    applyHidden();
+    rebuildMap();
+    renderAlbums();
+    renderGrid();
+  }
+
+  /* ---------- ด่านรหัสผู้ดูแล ---------- */
+
+  async function sha256Hex(text) {
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+      return ('0' + b.toString(16)).slice(-2);
+    }).join('');
+  }
+
+  function openTool() {
+    var g = $('gate');
+    if (g) g.remove();
+    boot();
+  }
+
+  (async function gate() {
+    var open = false;
+    try { open = sessionStorage.getItem(UNLOCK_KEY) === '1'; } catch (e) { open = false; }
+    if (open) { openTool(); return; }
+
+    var inp = $('gatePin');
+    setTimeout(function () { inp.focus(); }, 120);
+
+    async function go() {
+      var pin = (inp.value || '').trim();
+      if (!pin) return;
+      var btn = $('gateGo');
+      btn.disabled = true;
+      var hex = '';
+      try { hex = await sha256Hex(GATE_SALT + pin); } catch (e) { hex = ''; }
+
+      // ทั้งรหัสผู้จัดการและรหัสผู้ดูแลเข้าหน้านี้ได้ ต่างกันแค่สิทธิ์อ่านข้อเสนอแนะ
+      if (hex === GATE_HASH || hex === ADMIN_HASH) {
+        var role = (hex === ADMIN_HASH) ? 'admin' : 'manager';
+        try {
+          sessionStorage.setItem(UNLOCK_KEY, '1');
+          sessionStorage.setItem(ROLE_KEY, role);
+          localStorage.setItem(PIN_KEY, pin);   // รหัสเดียวกับตอนบันทึกขึ้นคลังกลาง จะได้ไม่ต้องพิมพ์ซ้ำ
+          if (role === 'admin') {
+            sessionStorage.setItem('runphoto.feedback.view', pin);
+            localStorage.setItem('runphoto.feedback.admin', pin);  // จำไว้ทั้งเครื่อง ไม่ต้องใส่ซ้ำ
+          } else {
+            sessionStorage.removeItem('runphoto.feedback.view');
+            localStorage.removeItem('runphoto.feedback.admin');
+          }
+        } catch (e) {}
+        openTool();
+        return;
+      }
+
+      btn.disabled = false;
+      $('gateErr').classList.remove('hidden');
+      inp.value = '';
+      inp.focus();
+    }
+
+    $('gateGo').addEventListener('click', go);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    inp.addEventListener('input', function () { $('gateErr').classList.add('hidden'); });
+  })();
+})();
+</script>
+</body>
+</html>

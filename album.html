@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>อัลบั้มรูป — คลังรูปภาพจังหวัดบึงกาฬ</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M17.6 10.4h8.8l2.3 4.3H15.3z' fill='%2348535F'/><rect x='4' y='13.6' width='40' height='27' rx='7' fill='%23333D48'/><rect x='6.6' y='15.8' width='34.8' height='9.6' rx='4.8' fill='%23ffffff' opacity='.16'/><circle cx='24' cy='27.6' r='10.6' fill='%23FF5A1F'/><circle cx='24' cy='27.6' r='7.6' fill='%230F161E'/><circle cx='21' cy='24.4' r='2.2' fill='%23ffffff' opacity='.55'/><circle cx='37.6' cy='19.4' r='2.1' fill='%23FFD9A0'/></svg>">
+<meta name="description" content="ดูรูปทั้งหมดในอัลบั้มนี้ กดรูปเพื่อดูเต็มหรือบันทึกลงเครื่อง" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="อัลบั้มรูป — คลังรูปภาพจังหวัดบึงกาฬ" />
+<meta property="og:description" content="ดูรูปทั้งหมดในอัลบั้มนี้ กดรูปเพื่อดูเต็มหรือบันทึกลงเครื่อง" />
+<meta name="twitter:card" content="summary" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: {
+      colors: { brand: '#FF5A1F', ink: '#1B1F23', paper: '#FAF7F2' },
+      fontFamily: { thai: ['"Noto Sans Thai"', 'system-ui', 'sans-serif'] }
+    } }
+  };
+</script>
+<style>
+  body { font-family: 'Noto Sans Thai', system-ui, sans-serif; }
+  .ph { aspect-ratio: 1/1; object-fit: cover; }
+  /* รูปในหน้าดูเต็ม ต้องย่อให้พอดีกรอบเสมอ ไม่งั้นรูปแนวตั้งจะล้นกรอบแล้วโดนตัดจนดูเหมือนถูกซูม */
+  #lbStage { min-height: 0; min-width: 0; }
+  #lbImg {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0; margin: auto;
+    width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain;
+  }
+  .ph.is-loading { background: linear-gradient(100deg, #ece7e0 30%, #f7f4ef 50%, #ece7e0 70%) #ece7e0; background-size: 200% 100%; animation: shim 1.2s linear infinite; }
+  .ph.is-failed { background: #ece7e0; }
+  @keyframes shim { to { background-position: -200% 0; } }
+</style>
+</head>
+<body class="bg-paper text-ink antialiased">
+
+<header class="sticky top-0 z-20 bg-paper/90 backdrop-blur border-b border-black/5">
+  <div class="max-w-5xl mx-auto px-4 h-14 flex items-center gap-3">
+    <a href="index.html" class="w-9 h-9 -ml-1 rounded-xl grid place-items-center hover:bg-black/5" aria-label="กลับ">←</a>
+    <span id="abDot" class="hidden w-3 h-3 rounded-full shrink-0"></span>
+    <div class="min-w-0 flex-1">
+      <p id="abName" class="font-bold leading-tight truncate">กำลังโหลด…</p>
+      <p id="abMeta" class="text-[12px] text-ink/55 truncate"></p>
+    </div>
+    <a id="btnSearch" href="event.html?e=gallery" class="shrink-0 px-3.5 h-9 rounded-full bg-brand text-white text-[12.5px] font-semibold flex items-center gap-1.5">
+      <span>🔍</span><span class="hidden sm:inline">ค้นด้วยใบหน้า</span>
+    </a>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-4 pb-20 pt-4">
+  <div id="pageError" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 text-[14px]"></div>
+  <!-- เครดิตภาพ โชว์เฉพาะอัลบั้มที่ใส่ไว้ -->
+  <p id="abCredit" class="hidden text-[13px] text-ink/60 mb-3"></p>
+  <div id="grid" class="grid gap-2 grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"></div>
+  <div id="moreWrap" class="hidden mt-4 text-center">
+    <button id="btnMore" class="px-5 py-2.5 rounded-full bg-white border border-black/10 text-[13.5px] font-semibold text-ink/75 hover:border-brand/40"></button>
+  </div>
+</main>
+
+<div id="lightbox" class="hidden fixed inset-0 z-40 bg-black/85 backdrop-blur-sm">
+  <div class="absolute inset-0 flex flex-col">
+    <div class="flex items-center justify-between p-3 text-white/90 text-[13px]">
+      <span id="lbTitle" class="truncate pr-3"></span>
+      <button id="lbClose" class="w-9 h-9 rounded-full bg-white/15 grid place-items-center shrink-0" aria-label="ปิด">✕</button>
+    </div>
+    <!-- เวทีรูป ปัดซ้ายขวาได้ touch-action เปิดให้เลื่อนแนวตั้งและซูมสองนิ้วตามปกติ -->
+    <div id="lbStage" class="flex-1 min-h-0 relative grid place-items-center p-3 overflow-hidden select-none" style="touch-action: pan-y pinch-zoom;">
+      <img id="lbImg" alt="" referrerpolicy="no-referrer" class="max-w-full max-h-full rounded-lg" draggable="false" />
+      <button id="lbPrev" class="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 text-white grid place-items-center text-[22px] leading-none" aria-label="รูปก่อนหน้า">‹</button>
+      <button id="lbNext" class="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 text-white grid place-items-center text-[22px] leading-none" aria-label="รูปถัดไป">›</button>
+    </div>
+    <div class="px-3 text-center text-white/50 text-[12px]">ปัดซ้าย–ขวาเพื่อเปลี่ยนรูป</div>
+    <div class="p-3 pb-6 flex gap-2 justify-center">
+      <a id="lbDownload" class="px-5 h-11 rounded-xl bg-brand text-white font-semibold text-[14px] flex items-center" download>บันทึกรูป</a>
+      <a id="lbOpen" target="_blank" rel="noopener" class="px-5 h-11 rounded-xl bg-white/15 text-white font-semibold text-[14px] flex items-center">เปิดรูปต้นฉบับ</a>
+    </div>
+  </div>
+</div>
+
+<script src="assets/sync-config.js"></script>
+<script src="assets/album-store.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var qs = new URLSearchParams(location.search);
+  var slug = qs.get('a') || '';
+  var PAGE_SIZE = 60;
+  var items = [];     // [{f,t,u}]
+  var shown = 0;
+
+  var el = {
+    abName: document.getElementById('abName'),
+    abMeta: document.getElementById('abMeta'),
+    abCredit: document.getElementById('abCredit'),
+    pageError: document.getElementById('pageError'),
+    grid: document.getElementById('grid'),
+    moreWrap: document.getElementById('moreWrap'),
+    btnMore: document.getElementById('btnMore'),
+    lightbox: document.getElementById('lightbox'),
+    lbImg: document.getElementById('lbImg'),
+    lbTitle: document.getElementById('lbTitle'),
+    lbDownload: document.getElementById('lbDownload'),
+    lbOpen: document.getElementById('lbOpen'),
+    lbClose: document.getElementById('lbClose'),
+    lbStage: document.getElementById('lbStage'),
+    lbPrev: document.getElementById('lbPrev'),
+    lbNext: document.getElementById('lbNext')
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function showError(msg) {
+    el.pageError.textContent = msg;
+    el.pageError.classList.remove('hidden');
+  }
+  function thaiDate(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d)) return iso;
+    var m = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+    return d.getDate() + ' ' + m[d.getMonth()] + ' ' + (d.getFullYear() + 543);
+  }
+
+  /* ---------- ทยอยโหลดรูปย่อ ทีละ 3 ใบ กัน Google ปฏิเสธ ---------- */
+  var queue = [], active = 0, CONCURRENCY = 3;
+
+  function queueThumb(img, url, attempt) {
+    if (!url) return;
+    queue.push({ img: img, url: url, attempt: attempt || 0 });
+    pump();
+  }
+  function pump() {
+    while (active < CONCURRENCY && queue.length) {
+      active++;
+      (function (job) {
+        var im = job.img;
+        im.onload = function () { active--; im.classList.remove('is-loading'); setTimeout(pump, 70); };
+        im.onerror = function () {
+          active--;
+          if (job.attempt < 2) setTimeout(function () { queueThumb(im, job.url, job.attempt + 1); }, 1500 * (job.attempt + 1));
+          else { im.classList.remove('is-loading'); im.classList.add('is-failed'); }
+          setTimeout(pump, 70);
+        };
+        im.src = job.url;
+      })(queue.shift());
+    }
+  }
+
+  /* ---------- ตาราง ---------- */
+  function tileHtml(it, i) {
+    return '<button data-i="' + i + '" class="ph-item bg-white rounded-xl overflow-hidden border border-black/5 hover:border-brand/40">' +
+      '<img data-url="' + esc(it.t || it.u) + '" alt="" referrerpolicy="no-referrer" class="ph w-full is-loading" />' +
+      '</button>';
+  }
+
+  function wire(node) {
+    node.addEventListener('click', function () { openLightbox(Number(node.getAttribute('data-i'))); });
+    var im = node.querySelector('.ph');
+    if (im) queueThumb(im, im.getAttribute('data-url'), 0);
+  }
+
+  function renderFirst() {
+    shown = Math.min(items.length, PAGE_SIZE);
+    el.grid.innerHTML = items.slice(0, shown).map(tileHtml).join('');
+    Array.prototype.forEach.call(el.grid.querySelectorAll('.ph-item'), wire);
+    updateMore();
+  }
+
+  function appendMore() {
+    var from = shown, to = Math.min(items.length, from + PAGE_SIZE);
+    if (to <= from) return;
+    var frag = document.createElement('div');
+    frag.innerHTML = items.slice(from, to).map(function (it, k) { return tileHtml(it, from + k); }).join('');
+    while (frag.firstChild) {
+      var node = frag.firstChild;
+      el.grid.appendChild(node);
+      if (node.nodeType === 1) wire(node);
+    }
+    shown = to;
+    updateMore();
+  }
+
+  function updateMore() {
+    var left = items.length - shown;
+    el.moreWrap.classList.toggle('hidden', left <= 0);
+    if (left > 0) el.btnMore.textContent = 'ดูเพิ่มอีก ' + Math.min(left, PAGE_SIZE) + ' รูป (เหลือ ' + left.toLocaleString('th-TH') + ')';
+  }
+
+  el.btnMore.addEventListener('click', appendMore);
+
+  /* ---------- ดูรูปเต็ม ---------- */
+  var lbIndex = -1;       // รูปที่กำลังเปิดอยู่ ใช้ตอนปัดซ้ายขวา
+
+  /** วาดรูปที่ตำแหน่ง lbIndex ลงในหน้าดูรูปเต็ม */
+  function renderLightbox() {
+    var it = items[lbIndex];
+    if (!it) return;
+    var url = it.u || it.t;
+    el.lbImg.style.transition = '';
+    el.lbImg.style.transform = '';
+    el.lbImg.style.opacity = '';
+    el.lbImg.src = url;
+    el.lbTitle.textContent = (el.abName.textContent || '') + ' · รูปที่ ' + (lbIndex + 1) + ' จาก ' + items.length;
+    el.lbDownload.href = url;
+    el.lbDownload.setAttribute('download', it.f || 'photo.jpg');
+    el.lbOpen.href = url;
+    el.lbPrev.style.visibility = lbIndex > 0 ? '' : 'hidden';
+    el.lbNext.style.visibility = lbIndex < items.length - 1 ? '' : 'hidden';
+    preload(lbIndex + 1);
+    preload(lbIndex - 1);
+  }
+
+  /** โหลดรูปข้างเคียงไว้ล่วงหน้า ปัดแล้วจะได้ขึ้นทันที */
+  function preload(i) {
+    var it = items[i];
+    if (!it) return;
+    var im = new Image();
+    im.referrerPolicy = 'no-referrer';
+    im.src = it.u || it.t;
+  }
+
+  function openLightbox(i) {
+    if (!items[i]) return;
+    lbIndex = i;
+    renderLightbox();
+    el.lightbox.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+
+  /** เลื่อนไปรูปถัดไป (+1) หรือรูปก่อนหน้า (-1) สุดทางแล้วหยุด ไม่วนกลับ */
+  function lbGo(step) {
+    var next = lbIndex + step;
+    if (next < 0 || next >= items.length) return false;
+    lbIndex = next;
+    renderLightbox();
+    return true;
+  }
+
+  function closeLightbox() {
+    el.lightbox.classList.add('hidden');
+    el.lbImg.src = '';
+    document.body.style.overflow = '';
+  }
+  el.lbClose.addEventListener('click', closeLightbox);
+  el.lightbox.addEventListener('click', function (e) { if (e.target === el.lightbox) closeLightbox(); });
+  el.lbPrev.addEventListener('click', function (e) { e.stopPropagation(); lbGo(-1); });
+  el.lbNext.addEventListener('click', function (e) { e.stopPropagation(); lbGo(1); });
+  document.addEventListener('keydown', function (e) {
+    if (el.lightbox.classList.contains('hidden')) return;
+    if (e.key === 'Escape') closeLightbox();
+    if (e.key === 'ArrowLeft') lbGo(-1);
+    if (e.key === 'ArrowRight') lbGo(1);
+  });
+
+  /* ---------- ปัดซ้ายขวาเปลี่ยนรูป ---------- */
+  (function swipe() {
+    var x0 = 0, y0 = 0, dx = 0, dy = 0, on = false;
+
+    el.lbStage.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { on = false; return; }   // สองนิ้วคือซูม ไม่ใช่ปัด
+      on = true; dx = 0; dy = 0;
+      x0 = e.touches[0].clientX;
+      y0 = e.touches[0].clientY;
+      el.lbImg.style.transition = 'none';
+    }, { passive: true });
+
+    el.lbStage.addEventListener('touchmove', function (e) {
+      if (!on || e.touches.length !== 1) return;
+      dx = e.touches[0].clientX - x0;
+      dy = e.touches[0].clientY - y0;
+      if (Math.abs(dx) <= Math.abs(dy)) return;             // ปัดขึ้นลง ปล่อยให้หน้าทำงานปกติ
+      // สุดทางแล้วให้ลากได้นิดเดียว เป็นสัญญาณว่าไม่มีรูปต่อ
+      var end = (dx < 0 && lbIndex >= items.length - 1) || (dx > 0 && lbIndex <= 0);
+      var move = end ? dx * 0.25 : dx;
+      el.lbImg.style.transform = 'translateX(' + move + 'px)';
+      el.lbImg.style.opacity = String(Math.max(0.4, 1 - Math.abs(move) / 520));
+    }, { passive: true });
+
+    function release() {
+      if (!on) return;
+      on = false;
+      el.lbImg.style.transition = 'transform .18s ease, opacity .18s ease';
+      el.lbImg.style.transform = '';
+      el.lbImg.style.opacity = '';
+      var w = el.lbStage.clientWidth || 320;
+      var far = Math.abs(dx) > Math.max(45, w * 0.12);
+      if (far && Math.abs(dx) > Math.abs(dy)) lbGo(dx < 0 ? 1 : -1);
+    }
+    el.lbStage.addEventListener('touchend', release);
+    el.lbStage.addEventListener('touchcancel', release);
+  })();
+
+  /* ---------- เริ่มทำงาน ---------- */
+  (async function boot() {
+    if (!slug) { showError('ไม่พบรหัสอัลบั้มใน URL'); return; }
+
+    // อัลบั้มมาจากไฟล์บนเว็บ หรือฉบับร่างในเครื่องนี้
+    var store = await AlbumStore.load();
+    var indexFile = store.indexFile || 'data/gallery/faces_index.json';
+    var albums = store.albums;
+    if (!albums.length) { showError('ยังไม่ได้แบ่งอัลบั้มไว้'); return; }
+
+    var ab = albums.filter(function (x) { return x.slug === slug; })[0];
+    if (!ab) { showError('ไม่พบอัลบั้มนี้'); return; }
+
+    el.abName.textContent = ab.name;
+    document.title = ab.name + ' — คลังรูปภาพจังหวัดบึงกาฬ';
+
+    var color = ab.color;
+    var dot = document.getElementById('abDot');
+    dot.style.background = color;
+    dot.classList.remove('hidden');
+    document.getElementById('btnSearch').style.background = color;
+
+    var photos = [];
+    try {
+      var ri = await fetch(indexFile, { cache: 'no-cache' });
+      var idx = await ri.json();
+      photos = idx.photos || [];
+    } catch (err) {
+      showError('อ่านรายการรูปไม่ได้');
+      return;
+    }
+
+    var byName = {};
+    photos.forEach(function (p) { byName[p.f] = p; });
+    items = (ab.photos || []).map(function (f) { return byName[f]; }).filter(Boolean);
+
+    el.abMeta.textContent = [thaiDate(ab.date), ab.place, items.length.toLocaleString('th-TH') + ' รูป']
+      .filter(Boolean).join(' · ');
+
+    // เครดิตภาพ บอกว่ารูปอัลบั้มนี้มาจากสำนักงานไหน
+    if (ab.credit) {
+      el.abCredit.textContent = '📷 เครดิตภาพ: ' + ab.credit;
+      el.abCredit.classList.remove('hidden');
+    }
+
+    if (!items.length) { showError('อัลบั้มนี้ยังไม่มีรูป'); return; }
+    renderFirst();
+  })();
+})();
+</script>
+</body>
+</html>

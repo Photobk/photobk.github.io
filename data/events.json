@@ -1,0 +1,19 @@
+{
+  "events": [
+    {
+      "slug": "gallery",
+      "name": "คลังรูปกิจกรรม",
+      "date": "",
+      "place": "รูปกิจกรรมทั้งหมดที่อัปโหลดไว้",
+      "cover": "https://lh3.googleusercontent.com/d/1bsyXRz83C8G2sp0WLvAS-Q1JrOGb584O=w400",
+      "covers": [
+        "https://lh3.googleusercontent.com/d/1bsyXRz83C8G2sp0WLvAS-Q1JrOGb584O=w400",
+        "https://lh3.googleusercontent.com/d/1qyaCa-n5YFYl3jqsiwvhesoEji2vSSi9=w400",
+        "https://lh3.googleusercontent.com/d/1EQIGCtM6kSSskSUa1pszNvXSDtEDig1f=w400",
+        "https://lh3.googleusercontent.com/d/1JovqT_SUbWRKbiCGkOBUfWjjl0tZ-kLX=w400"
+      ],
+      "photoCount": 835,
+      "indexFile": "data/gallery/faces_index.json"
+    }
+  ]
+}
